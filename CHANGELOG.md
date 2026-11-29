@@ -2,6 +2,28 @@
 
 Alle wichtigen Änderungen am Template Manager werden in dieser Datei dokumentiert.
 
+## [1.10.0] - 2026-11-29
+
+Erweiterungen aus dem Praxiseinsatz (Galerie mit zwei Standorten, Betriebsferien, Hinweise auf der Startseite).
+
+### Added – Öffnungszeiten-Feld
+- 👁️ **Vorschau für eine frei wählbare Woche** (Datum, vor/zurück, Heute): tatsächliche Zeiten je Tag mit allen Sonderzeiten, Feiertagen und Zeiträumen, Sondertage markiert mit ihrem Namen, dazu der Status („Am 28.12. um 16:44 Uhr: geschlossen · Betriebsferien“)
+- 📅 **Kommende Sonderzeiten** in der Vorschau chronologisch, laufende markiert
+- Sonderzeiten-Liste **chronologisch sortiert** (wiederkehrende Feiertage nach ihrem nächsten Termin); **vergangene einmalige Einträge** ausgegraut mit „vorbei“ und Knopf **„Vergangene entfernen“** (wiederkehrende Feiertage bleiben)
+- Platzhalter der Bezeichnung weist darauf hin, dass sie auf der Website als Grund erscheint
+
+### Added – OpeningHoursHelper
+- `getCurrentStatus()`: zusätzlich `reason` (Name der Sonderzeit), `is_special`, `closes_at`, `reopens_at` (nach einer Pause), `closing_soon` (Standard 30 Min., `setClosingSoonMinutes()`), `detail_label` („bis 13:00 Uhr, danach wieder ab 14:00 Uhr“) – bestehende Schlüssel unverändert
+- `getWeek()` – Woche Mo–So mit den gültigen Zeiten inkl. Sonderzeiten
+- `getUpcomingSpecial($withinDays, $limit)` – laufende und kommende Sonderzeiten mit Vorlauf, `days_until`
+- `getRegularSummary()` – gleiche Zeiten auch an nicht aufeinanderfolgenden Tagen zusammengefasst („Mi + Fr“)
+- `getSchemaOrg()` – `OpeningHoursSpecification` inkl. Sonderzeiten (`validFrom`/`validThrough`)
+- `resolveOccurrence()` – nächstes Vorkommen einer Sonderzeit
+- `setNow()` / `getNow()` – Bezugszeitpunkt für Vorschau und Tests; alle Berechnungen nutzen ihn
+
+### Fixed
+- Wiederkehrende Feiertage (MM-DD, Ostern ±) fehlten als „kommend“, sobald ihr Termin im laufenden Jahr vorbei war (nach Weihnachten kein Neujahr) – `getUpcomingSpecial()` nimmt den Termin im nächsten Jahr
+
 ## [1.9.0] - 2026-11-29
 
 ### Changed – übersichtlicher für Redakteure
