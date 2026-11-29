@@ -135,3 +135,92 @@ body.tm-so-open { overflow: hidden; }
 
 /* Link-Stil für TemplateManager::getSettingsLink() */
 a.tm-settings-link { white-space: nowrap; }
+
+/* ---------------------------------------------------------------------------
+   Einstellungsseiten: kompakte Kopfzeile, Feldraster, Standard wiederherstellen,
+   ungespeicherte Änderungen (Hell/Dunkel über die REDAXO-Variablen)
+   --------------------------------------------------------------------------- */
+:root {
+    --tm-ui-accent: #4b9ad9;
+    --tm-ui-dirty: #e8a33d;
+    --tm-ui-dirty-bg: rgba(232, 163, 61, 0.1);
+    --tm-ui-muted: #68727d;
+    --tm-ui-line: #dfe3e9;
+}
+body.rex-theme-dark {
+    --tm-ui-dirty: #f0b860;
+    --tm-ui-dirty-bg: rgba(240, 184, 96, 0.12);
+    --tm-ui-muted: #a0aec0;
+    --tm-ui-line: #3a4557;
+}
+@media (prefers-color-scheme: dark) {
+    body.rex-has-theme:not(.rex-theme-light) {
+        --tm-ui-dirty: #f0b860;
+        --tm-ui-dirty-bg: rgba(240, 184, 96, 0.12);
+        --tm-ui-muted: #a0aec0;
+        --tm-ui-line: #3a4557;
+    }
+}
+
+.tm-context {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 20px;
+    margin: 0 0 16px;
+}
+.tm-context__item { display: flex; align-items: center; gap: 8px; }
+.tm-context__item > label { margin: 0; font-weight: 600; white-space: nowrap; }
+.tm-context__item .bootstrap-select { min-width: 200px; }
+.tm-context__static { font-weight: 600; }
+.tm-context__more { margin-left: auto; }
+
+/* Felder im Raster: kurze Felder nebeneinander, lange über die volle Breite */
+.tm-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: 0 28px;
+    align-items: start;
+}
+.tm-fields > .tm-field--wide { grid-column: 1 / -1; }
+.tm-fields > .tm-field { min-width: 0; }
+.tm-field > .form-group > .control-label { margin-bottom: 2px; }
+.tm-field .tm-help { margin: 0 0 6px; font-size: 12.5px; line-height: 1.4; color: var(--tm-ui-muted); }
+
+.tm-reset {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    margin: -10px 0 14px;
+    font-size: 12px;
+    color: var(--tm-ui-muted);
+}
+.tm-reset[hidden] { display: none; }
+.tm-reset__btn.btn-link { padding: 0; font-size: 12px; }
+.tm-reset__default { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* Geändert, noch nicht gespeichert */
+.tm-field--dirty > .form-group {
+    border-left: 3px solid var(--tm-ui-dirty);
+    padding-left: 10px;
+    margin-left: -13px;
+}
+.tm-dirty {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 14px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--tm-ui-dirty-bg);
+    color: inherit;
+    font-size: 13px;
+    vertical-align: middle;
+}
+.tm-dirty[hidden] { display: none; }
+.tm-dirty .rex-icon { color: var(--tm-ui-dirty); }
+.tm-group__empty { color: inherit; }
+
+/* Im Fenster: Raster an die Fensterbreite anpassen */
+#tm-settings-overlay .tm-fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }

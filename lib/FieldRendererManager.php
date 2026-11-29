@@ -98,6 +98,89 @@ class FieldRendererManager
         return $html;
     }
     
+    /** Feldtypen, die schmal genug für zwei Spalten sind – alle übrigen nehmen die volle Breite */
+    private const NARROW_TYPES = [
+        'text', 'email', 'url', 'tel', 'number', 'date', 'datetime-local', 'time', 'color',
+        'select', 'colorselect', 'sqlselect', 'checkbox', 'link', 'article', 'media', 'category',
+    ];
+
+    /** Feldtypen, die sich gefahrlos auf den Standardwert zurücksetzen lassen */
+    private const RESETTABLE_TYPES = [
+        'text', 'email', 'url', 'tel', 'number', 'date', 'datetime-local', 'time', 'color',
+        'textarea', 'select', 'colorselect', 'checkbox',
+    ];
+
+    /**
+     * Feld samt Hülle für die Einstellungsseiten: Breite im Raster, „Standard wiederherstellen“.
+     *
+     * @param array<string, mixed> $setting
+     * @param string $class zusätzliche CSS-Klassen
+     * @param array<string, string> $attributes zusätzliche Attribute der Hülle (z. B. id, data-tm-field)
+     */
+    public static function renderFieldBlock(array $setting, string $value, int $clangId, string $class = '', array $attributes = []): string
+    {
+        $classes = 'tm-field' . (self::isWide((string) $setting['type']) ? ' tm-field--wide' : '') . ('' !== $class ? ' ' . $class : '');
+        $html = '<div class="' . rex_escape($classes) . '"';
+        foreach ($attributes as $name => $attrValue) {
+            $html .= ' ' . rex_escape($name) . '="' . rex_escape($attrValue) . '"';
+        }
+        $html .= '>';
+        $html .= self::renderField($setting, $value, $clangId);
+        $html .= self::renderResetControl($setting, $value);
+        $html .= '</div>';
+
+        return $html;
+    }
+
+    /** Nimmt der Feldtyp die volle Breite ein? (Textbereiche, Listen, Öffnungszeiten, Hinweise …) */
+    public static function isWide(string $type): bool
+    {
+        return !in_array($type, self::NARROW_TYPES, true);
+    }
+
+    /**
+     * „Standard wiederherstellen“ – nur sichtbar, solange der Wert vom Standard abweicht (Umschalten per JS).
+     *
+     * @param array<string, mixed> $setting
+     */
+    public static function renderResetControl(array $setting, string $value): string
+    {
+        $type = (string) $setting['type'];
+        $default = (string) ($setting['default'] ?? '');
+        if (!in_array($type, self::RESETTABLE_TYPES, true) || ('' === $default && 'checkbox' !== $type)) {
+            return '';
+        }
+        $addon = rex_addon::get('template_manager');
+        if ('checkbox' === $type) {
+            $isOn = static fn (string $v): bool => in_array($v, ['1', 'true'], true);
+            $default = $isOn($default) ? '1' : '';
+            $value = $isOn($value) ? '1' : '';
+            $shown = $addon->i18n('' === $default ? 'template_manager_reset_off' : 'template_manager_reset_on');
+        } else {
+            $options = is_array($setting['options'] ?? null) ? $setting['options'] : [];
+            if (in_array($type, ['select', 'colorselect'], true)) {
+                // Bei Auswahllisten enthält „default“ die Optionsliste – Standard ist die erste Option,
+                // ein Wert außerhalb der Liste (noch nie gespeichert) zeigt ebenfalls die erste Option
+                if ([] === $options) {
+                    return '';
+                }
+                $default = (string) array_key_first($options);
+                if (!array_key_exists($value, $options)) {
+                    $value = $default;
+                }
+            }
+            $shown = (string) ($options[$default] ?? $default);
+            if (mb_strlen($shown) > 60) {
+                $shown = mb_substr($shown, 0, 58) . ' …';
+            }
+        }
+
+        return '<div class="tm-reset" data-tm-reset="' . rex_escape($default) . '"' . ($value === $default ? ' hidden' : '') . '>'
+            . '<button type="button" class="btn btn-link btn-xs tm-reset__btn"><i class="rex-icon fa-undo" aria-hidden="true"></i> ' . $addon->i18n('template_manager_reset') . '</button>'
+            . '<span class="tm-reset__default">' . $addon->i18n('template_manager_default_value') . ': ' . rex_escape($shown) . '</span>'
+            . '</div>';
+    }
+
     /**
      * Cache zurücksetzen (für Tests)
      * 

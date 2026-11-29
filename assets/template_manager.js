@@ -153,3 +153,112 @@
         open(this);
     });
 })(window.jQuery);
+
+/**
+ * Template Manager: Einstellungsseiten sicherer bedienen
+ *  - „Standard wiederherstellen“ (.tm-reset) erscheint nur, solange ein Feld vom Standard abweicht
+ *  - geänderte, noch nicht gespeicherte Felder werden markiert, die Speicherleiste zählt sie mit
+ *  - Warnung beim Verlassen der Seite mit ungespeicherten Änderungen
+ * Gilt für Formulare mit data-tm-form (Einstellungen, globale Werte); „Standard wiederherstellen“ auch im Fenster.
+ */
+(function ($) {
+    'use strict';
+    if (!$) {
+        return;
+    }
+
+    // Eingabefeld eines Blocks, das den Wert trägt (Checkbox: die sichtbare, nicht das versteckte „0“)
+    function control($field) {
+        return $field.find(':input[name^="settings["]').not('[type=hidden], [readonly]').first();
+    }
+
+    function currentValue($input) {
+        if ($input.is(':checkbox')) {
+            return $input.prop('checked') ? '1' : '';
+        }
+        var v = $input.val();
+        return v === null ? '' : String(v);
+    }
+
+    function syncReset($field) {
+        var $reset = $field.children('.tm-reset');
+        var $input = control($field);
+        if ($reset.length && $input.length) {
+            $reset.prop('hidden', currentValue($input) === String($reset.attr('data-tm-reset')));
+        }
+    }
+
+    $(document).on('click', '.tm-reset__btn', function () {
+        var $field = $(this).closest('.tm-field');
+        var $input = control($field);
+        var value = String($field.children('.tm-reset').attr('data-tm-reset'));
+        if ($input.is(':checkbox')) {
+            $input.prop('checked', value === '1');
+        } else {
+            $input.val(value);
+            if ($input.hasClass('selectpicker') && $.fn.selectpicker) {
+                $input.selectpicker('refresh');
+            }
+        }
+        $input.trigger('input').trigger('change');
+        syncReset($field);
+        $input.trigger('focus');
+    });
+
+    $(document).on('input change', '.tm-field', function () {
+        syncReset($(this));
+    });
+
+    // Ungespeicherte Änderungen je Formular
+    function initForm(form) {
+        var $form = $(form);
+        if ($form.data('tmDirtyInit')) {
+            return;
+        }
+        $form.data('tmDirtyInit', true);
+        var $status = $form.find('[data-tm-dirty]');
+        var $text = $status.find('[data-tm-dirty-text]');
+        var snapshot = function ($field) { return $field.find(':input').serialize(); };
+        var submitting = false;
+        var count = 0;
+
+        var check = function () {
+            count = 0;
+            $form.find('.tm-field').each(function () {
+                var $field = $(this);
+                var dirty = $field.data('tmInitial') !== undefined && snapshot($field) !== $field.data('tmInitial');
+                $field.toggleClass('tm-field--dirty', dirty);
+                if (dirty) { count++; }
+            });
+            $status.prop('hidden', count === 0);
+            $text.text(count === 1 ? $form.data('tm-dirty-one') : String($form.data('tm-dirty-many')).replace('{0}', count));
+        };
+
+        // Ausgangszustand erst nach dem Aufbau der Widgets (Selectpicker, Öffnungszeiten …) merken
+        setTimeout(function () {
+            $form.find('.tm-field').each(function () {
+                $(this).data('tmInitial', snapshot($(this)));
+                syncReset($(this));
+            });
+            $form.on('input change keyup click', function () { setTimeout(check, 0); });
+            // Widgets ändern versteckte Felder teils ohne Ereignis – regelmäßig nachsehen
+            setInterval(check, 1500);
+        }, 400);
+
+        $form.on('submit', function () { submitting = true; });
+        $(window).on('beforeunload', function (e) {
+            if (!submitting && count > 0) {
+                e.preventDefault();
+                e.returnValue = '';
+                return '';
+            }
+        });
+    }
+
+    $(document).on('rex:ready', function () {
+        $('form[data-tm-form]').each(function () { initForm(this); });
+    });
+    $(function () {
+        $('form[data-tm-form]').each(function () { initForm(this); });
+    });
+})(window.jQuery);
