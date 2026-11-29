@@ -660,6 +660,10 @@ tm_opening_hours: opening_hours|Öffnungszeiten||Geschäftszeiten inkl. Feiertag
 
 > **Zeiträume:** Sonderzeiten mit `date_end` gelten für alle Tage von `date` bis `date_end`. `isOpenNow()`, `getCurrentStatus()`, `getNextOpening()` und `getForDate()` berücksichtigen sie; `getSpecial()` liefert sie als einen Eintrag mit `is_range`, `date_end_resolved` und `date_formatted` wie „01.12. – 20.12.“ (über den Jahreswechsel mit Jahr). Laufende Zeiträume bleiben bei `$futureOnly` sichtbar und sind mit `is_current` markiert.
 >
+> **Startseite mit Vorlauf:** `getUpcomingSpecial(14)` liefert laufende Sonderzeiten und solche, die in den nächsten 14 Tagen beginnen – z. B. für einen Hinweis „Betriebsferien vom 27.12. bis 05.01.“ auf der Startseite. Statuszeile mit Grund: `$s = $helper->getCurrentStatus(); echo $s['label'] . ($s['reason'] ? ' · ' . $s['reason'] : '') . ' – ' . $s['detail_label'];`
+
+> **Suchmaschinen:** `'openingHoursSpecification' => $helper->getSchemaOrg()` im JSON-LD des Unternehmens – Betriebsferien und Feiertage erscheinen so auch bei Google.
+
 > **Nächste Öffnung:** `$helper->getNextOpening()` gibt z. B. `['date' => '2026-10-05', 'time' => '11:30', 'label' => 'Öffnet Montag um 11:30 Uhr', …]` zurück – auch über Wochenenden, Ruhetage und Feiertage hinweg. `getCurrentStatus()['next_change_label']` enthält diesen Text automatisch, wenn heute nicht mehr geöffnet wird.
 
 
@@ -756,7 +760,14 @@ if ($helper->hasData()):
 | `getForDate(?DateTimeInterface $day)` | Gültige Zeiten eines Tages – Sonderzeit oder Zeitraum hat Vorrang (`is_special`, `special_name`) |
 | `getNextOpening(?DateTimeInterface $from, int $maxDays = 62)` | Nächste Öffnung mit fertigem Text |
 | `isOpenNow()` | Prüft ob aktuell geöffnet |
-| `getCurrentStatus()` | Status-Array für "Jetzt geöffnet"-Anzeige |
+| `getCurrentStatus()` | Status-Array für "Jetzt geöffnet"-Anzeige – inkl. `reason` (Name der Sonderzeit), `closing_soon`, `closes_at`, `reopens_at`, `detail_label` („bis 13:00 Uhr, danach wieder ab 14:00 Uhr“) |
+| `getWeek(?DateTimeInterface $date)` | Woche Mo–So mit den tatsächlich gültigen Zeiten (Sonderzeiten, Feiertage, Zeiträume eingerechnet), `is_today` |
+| `getUpcomingSpecial(?int $withinDays, ?int $limit)` | Laufende und kommende Sonderzeiten, wiederkehrende Feiertage mit ihrem nächsten Termin (nach Weihnachten: Neujahr des Folgejahres); `days_until` |
+| `getRegularSummary(bool $withClosed = false)` | Kurzfassung: gleiche Zeiten zusammengefasst, auch nicht aufeinanderfolgende Tage („Mi + Fr“, „Mo–Fr“) |
+| `getSchemaOrg(?int $specialDays = 365)` | `OpeningHoursSpecification` für JSON-LD – reguläre Zeiten und kommende Sonderzeiten (`validFrom`/`validThrough`) |
+| `resolveOccurrence(array $entry)` | Nächstes Vorkommen einer Sonderzeit (`start`, `end`, `is_recurring`, `is_past`) |
+| `setNow(?DateTimeInterface $now)` | Bezugszeitpunkt für alle Berechnungen – für Vorschau („Wie sieht es am 24.12. aus?“) und Tests |
+| `setClosingSoonMinutes(int $minutes)` | Ab wann `closing_soon` gilt (Standard 30 Minuten) |
 | `getNote()` | Freitext/Notiz abrufen (z.B. "Termine nach Vereinbarung") |
 | `hasNote()` | Prüft ob eine Notiz vorhanden ist |
 | `translate(string $key)` | Übersetzung abrufen |
@@ -1325,6 +1336,14 @@ MIT License
 ## Changelog
 
 Ausführlich in [CHANGELOG.md](CHANGELOG.md).
+
+### Version 1.10.0 (29.11.2026)
+- Öffnungszeiten-Feld: Vorschau zeigt eine frei wählbare Woche mit allen Sonderzeiten und den Status zum gewählten Tag; kommende Sonderzeiten chronologisch
+- Sonderzeiten chronologisch sortiert, vergangene einmalige Einträge markiert und mit einem Klick zu entfernen
+- `OpeningHoursHelper`: `getWeek()`, `getUpcomingSpecial()`, `getRegularSummary()`, `getSchemaOrg()`, `setNow()`; Status mit Grund, „schließt bald“ und Pause
+
+### Version 1.9.0 (29.11.2026)
+- Übersichtlichere Einstellungsseite, Standard wiederherstellen, ungespeicherte Änderungen
 
 ### Version 1.8.0 (30.10.2026)
 - Öffnungszeiten: Sonderzeiten auch als Zeitraum (von – bis), z. B. Betriebsferien

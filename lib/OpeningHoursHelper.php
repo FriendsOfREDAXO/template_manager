@@ -32,6 +32,12 @@ class OpeningHoursHelper
      */
     private array $data = [];
     private string $locale = 'de';
+
+    /** Bezugszeitpunkt für alle Berechnungen (null = jetzt), siehe setNow() */
+    private ?\DateTimeImmutable $now = null;
+
+    /** Ab wie vielen Minuten vor Schluss „schließt bald“ gilt, siehe setClosingSoonMinutes() */
+    private int $closingSoonMinutes = 30;
     
     /**
      * Übersetzbare Texte (können überschrieben werden)
@@ -75,6 +81,10 @@ class OpeningHoursHelper
                 'opens_today_at' => 'Öffnet heute um',
                 'opens_tomorrow_at' => 'Öffnet morgen um',
                 'opens_on_at' => 'Öffnet {day} um',
+                'until' => 'bis',
+                'then_again_from' => 'danach wieder ab',
+                'open_all_day' => 'durchgehend geöffnet',
+                'and' => 'und',
             ],
         ],
         'en' => [
@@ -113,6 +123,10 @@ class OpeningHoursHelper
                 'opens_today_at' => 'Opens today at',
                 'opens_tomorrow_at' => 'Opens tomorrow at',
                 'opens_on_at' => 'Opens {day} at',
+                'until' => 'until',
+                'then_again_from' => 'reopens at',
+                'open_all_day' => 'open all day',
+                'and' => 'and',
             ],
         ],
     ];
@@ -142,6 +156,31 @@ class OpeningHoursHelper
         }
     }
     
+    /**
+     * Bezugszeitpunkt setzen – z. B. für eine Vorschau („Wie sieht es am 24.12. um 15 Uhr aus?“) oder Tests.
+     * Alle Methoden (Status, heute, Woche, kommende Sonderzeiten) rechnen dann mit diesem Zeitpunkt.
+     *
+     * @param \DateTimeInterface|null $now null = wieder die aktuelle Zeit
+     */
+    public function setNow(?\DateTimeInterface $now): self
+    {
+        $this->now = null === $now ? null : \DateTimeImmutable::createFromInterface($now);
+        return $this;
+    }
+
+    /** Bezugszeitpunkt (siehe setNow()) */
+    public function getNow(): \DateTimeImmutable
+    {
+        return $this->now ?? new \DateTimeImmutable();
+    }
+
+    /** Ab wie vielen Minuten vor Schluss getCurrentStatus() „closing_soon“ meldet (Standard 30, 0 = nie) */
+    public function setClosingSoonMinutes(int $minutes): self
+    {
+        $this->closingSoonMinutes = max(0, $minutes);
+        return $this;
+    }
+
     /**
      * Eigene Übersetzungen setzen
      * 
@@ -376,7 +415,7 @@ class OpeningHoursHelper
         }
         
         $result = [];
-        $today = date('Y-m-d');
+        $today = $this->getNow()->format('Y-m-d');
 
         foreach ($this->data['special'] as $entry) {
             $date = $entry['date'] ?? '';
@@ -462,7 +501,7 @@ class OpeningHoursHelper
         }
 
         // Sonderzeiten (einzelne Tage und Zeiträume) haben Vorrang vor den regulären Zeiten
-        [$status, $times] = $this->getDayRule(new \DateTimeImmutable());
+        [$status, $times] = $this->getDayRule($this->getNow());
 
         if ($status === 'closed') {
             return false;
@@ -472,7 +511,7 @@ class OpeningHoursHelper
             return true;
         }
 
-        return $this->isTimeInSlots(date('H:i'), $times);
+        return $this->isTimeInSlots($this->getNow()->format('H:i'), $times);
     }
 
     /**
@@ -483,7 +522,7 @@ class OpeningHoursHelper
      */
     public function getForDate(?\DateTimeInterface $day = null): array
     {
-        $day ??= new \DateTimeImmutable();
+        $day ??= $this->getNow();
         [$status, $times, $special] = $this->getDayRule($day) + [2 => null];
         $key = strtolower($day->format('l'));
 
@@ -512,7 +551,7 @@ class OpeningHoursHelper
     {
         $isOpen = $this->isOpenNow();
         $today = $this->getForDate();
-        $currentTime = date('H:i');
+        $currentTime = $this->getNow()->format('H:i');
 
         $result = [
             'is_open' => $isOpen,
@@ -556,7 +595,252 @@ class OpeningHoursHelper
             }
         }
 
+        // Sondertag: Grund für den Status (Name der Sonderzeit, z. B. „Betriebsferien“)
+        $result['is_special'] = $today['is_special'];
+        $result['reason'] = $today['is_special'] ? $today['special_name'] : '';
+
+        // Geöffnet: bis wann, ob gleich Schluss ist und ob es nach einer Pause weitergeht
+        $result['closes_at'] = null;
+        $result['reopens_at'] = null;
+        $result['closing_soon'] = false;
+        $result['detail_label'] = (string) ($result['next_change_label'] ?? '');
+        if ($isOpen && $today['is_24h']) {
+            $result['detail_label'] = $this->translate('labels.open_all_day');
+        } elseif ($isOpen) {
+            $slots = $today['times'];
+            usort($slots, static fn ($a, $b) => strcmp((string) ($a['open'] ?? ''), (string) ($b['open'] ?? '')));
+            foreach ($slots as $i => $slot) {
+                $close = $this->closeTime($slot);
+                if ('' === ($slot['open'] ?? '') || $currentTime < $slot['open'] || $currentTime >= $close) {
+                    continue;
+                }
+                $result['closes_at'] = $slot['close'];
+                $result['reopens_at'] = $slots[$i + 1]['open'] ?? null;
+                $closeAt = '24:00' === $close ? $this->getNow()->setTime(0, 0)->modify('+1 day') : $this->getNow()->setTime(...array_map('intval', explode(':', $close)));
+                $minutesLeft = (int) floor(($closeAt->getTimestamp() - $this->getNow()->getTimestamp()) / 60);
+                $result['closing_soon'] = $this->closingSoonMinutes > 0 && $minutesLeft <= $this->closingSoonMinutes;
+                $result['detail_label'] = $this->translate('labels.until') . ' ' . $this->withSuffix($slot['close'])
+                    . (null !== $result['reopens_at'] ? ', ' . $this->translate('labels.then_again_from') . ' ' . $this->withSuffix((string) $result['reopens_at']) : '');
+                break;
+            }
+        }
+
         return $result;
+    }
+
+    /**
+     * Eine Woche (Montag bis Sonntag) mit den tatsächlich gültigen Zeiten – Sonderzeiten, Feiertage und
+     * Zeiträume (Betriebsferien) sind eingerechnet, heute ist markiert.
+     *
+     * @param \DateTimeInterface|null $date ein Tag der gewünschten Woche (Standard: Bezugszeitpunkt)
+     * @return list<array<string, mixed>> je Tag wie getForDate(), dazu label_short und is_today
+     */
+    public function getWeek(?\DateTimeInterface $date = null): array
+    {
+        if (!$this->hasData()) {
+            return [];
+        }
+        $day = \DateTimeImmutable::createFromInterface($date ?? $this->getNow())->setTime(0, 0);
+        $monday = $day->modify('-' . ((int) $day->format('N') - 1) . ' days');
+        $today = $this->getNow()->format('Y-m-d');
+        $week = [];
+        for ($i = 0; $i < 7; ++$i) {
+            $info = $this->getForDate($monday->modify('+' . $i . ' days'));
+            $info['label_short'] = $this->translate('weekdays_short.' . $info['key']);
+            $info['is_today'] = $info['date'] === $today;
+            $week[] = $info;
+        }
+        return $week;
+    }
+
+    /**
+     * Nächstes Vorkommen einer Sonderzeit: feste Daten wie eingetragen, wiederkehrende (MM-DD, Ostern ±)
+     * im laufenden oder – wenn schon vorbei – im nächsten Jahr.
+     *
+     * @param array<string, mixed> $entry Eintrag aus den Sonderzeiten
+     * @return array{start: string, end: string, is_recurring: bool, is_past: bool}|null
+     */
+    public function resolveOccurrence(array $entry, ?\DateTimeInterface $from = null): ?array
+    {
+        $date = (string) ($entry['date'] ?? '');
+        $from = \DateTimeImmutable::createFromInterface($from ?? $this->getNow());
+        $today = $from->format('Y-m-d');
+        $year = (int) $from->format('Y');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $end = $this->resolveEndDate($entry, $date) ?? $date;
+            return ['start' => $date, 'end' => $end, 'is_recurring' => false, 'is_past' => $end < $today];
+        }
+        $start = $this->resolveDate($date, $year);
+        if (null === $start) {
+            return null;
+        }
+        if ($start < $today) {
+            $start = (string) $this->resolveDate($date, $year + 1);
+        }
+        return ['start' => $start, 'end' => $start, 'is_recurring' => true, 'is_past' => false];
+    }
+
+    /**
+     * Laufende und kommende Sonderzeiten nach Datum – wiederkehrende Feiertage mit ihrem nächsten Termin
+     * (nach Weihnachten erscheint also Neujahr des nächsten Jahres).
+     *
+     * @param int|null $withinDays nur solche, die spätestens in so vielen Tagen beginnen (laufende immer); null = alle
+     * @param int|null $limit maximale Anzahl
+     * @return list<array<string, mixed>> Felder wie getSpecial(), dazu days_until (0 = heute/laufend)
+     */
+    public function getUpcomingSpecial(?int $withinDays = null, ?int $limit = null): array
+    {
+        if (!$this->hasData() || empty($this->data['special'])) {
+            return [];
+        }
+        $now = $this->getNow()->setTime(0, 0);
+        $today = $now->format('Y-m-d');
+        $until = null === $withinDays ? null : $now->modify('+' . max(0, $withinDays) . ' days')->format('Y-m-d');
+        $result = [];
+        foreach ($this->data['special'] as $entry) {
+            $occ = $this->resolveOccurrence($entry);
+            if (null === $occ || $occ['is_past'] || (null !== $until && $occ['start'] > $until)) {
+                continue;
+            }
+            $status = (string) ($entry['status'] ?? 'closed');
+            $times = (array) ($entry['times'] ?? []);
+            $isRange = $occ['end'] !== $occ['start'];
+            $formatted = $isRange ? $this->formatDateRange($occ['start'], $occ['end']) : $this->formatDate($occ['start']);
+            $result[] = [
+                'date' => (string) ($entry['date'] ?? ''),
+                'date_resolved' => $occ['start'],
+                'date_end_resolved' => $occ['end'],
+                'is_range' => $isRange,
+                'is_recurring' => $occ['is_recurring'],
+                'is_current' => $occ['start'] <= $today,
+                'days_until' => max(0, (int) $now->diff(new \DateTimeImmutable($occ['start']))->format('%r%a')),
+                'date_formatted' => $formatted,
+                'name' => (string) ($entry['name'] ?? ''),
+                'display_name' => '' !== (string) ($entry['name'] ?? '') ? (string) $entry['name'] : $formatted,
+                'status' => $status,
+                'status_label' => $this->getStatusLabel($status),
+                'is_holiday' => (bool) ($entry['holiday'] ?? false),
+                'is_open' => 'open' === $status,
+                'is_closed' => 'closed' === $status,
+                'times' => $times,
+                'times_formatted' => $this->formatTimeSlots($times),
+                'formatted' => $this->formatDayStatus($status, $times),
+            ];
+        }
+        usort($result, static fn ($a, $b) => strcmp($a['date_resolved'], $b['date_resolved']));
+        return null !== $limit && $limit > 0 ? array_slice($result, 0, $limit) : $result;
+    }
+
+    /**
+     * Kurzfassung der regulären Zeiten: gleiche Zeiten zusammengefasst – auch an Tagen, die nicht
+     * aufeinander folgen („Mi + Fr 10:00–18:00“, „Mo–Fr 9:00–17:00, Sa 10:00–14:00“).
+     *
+     * @param bool $withClosed geschlossene Tage als eigene Gruppe mit ausgeben
+     * @return list<array<string, mixed>> label („Mo–Fr“, „Mi + Fr“), label_full, days, status, times, times_formatted, formatted, contains_today
+     */
+    public function getRegularSummary(bool $withClosed = false): array
+    {
+        $groups = [];
+        foreach (array_values($this->getRegular()) as $index => $day) {
+            if ($day['is_closed'] && !$withClosed) {
+                continue;
+            }
+            $signature = $day['status'] . '|' . json_encode($day['times']);
+            $groups[$signature] ??= ['first' => $index, 'days' => [], 'day' => $day, 'contains_today' => false];
+            $groups[$signature]['days'][$index] = $day;
+            $groups[$signature]['contains_today'] = $groups[$signature]['contains_today'] || $day['is_today'];
+        }
+        $out = [];
+        foreach ($groups as $group) {
+            // aufeinanderfolgende Tage zu Spannen zusammenziehen
+            $runs = [];
+            foreach ($group['days'] as $index => $day) {
+                $last = count($runs) - 1;
+                if ($last >= 0 && $runs[$last]['to'] === $index - 1) {
+                    $runs[$last]['to'] = $index;
+                    $runs[$last]['days'][] = $day;
+                } else {
+                    $runs[] = ['from' => $index, 'to' => $index, 'days' => [$day]];
+                }
+            }
+            $short = [];
+            $full = [];
+            foreach ($runs as $run) {
+                $first = $run['days'][0];
+                $lastDay = $run['days'][count($run['days']) - 1];
+                if (1 === count($run['days'])) {
+                    $short[] = $first['label_short'];
+                    $full[] = $first['label_full'];
+                } elseif (2 === count($run['days'])) {
+                    array_push($short, $first['label_short'], $lastDay['label_short']);
+                    array_push($full, $first['label_full'], $lastDay['label_full']);
+                } else {
+                    $short[] = $first['label_short'] . '–' . $lastDay['label_short'];
+                    $full[] = $first['label_full'] . ' – ' . $lastDay['label_full'];
+                }
+            }
+            $lastFull = array_pop($full);
+            $day = $group['day'];
+            $out[] = [
+                'label' => implode(' + ', $short),
+                'label_full' => ([] !== $full ? implode(', ', $full) . ' ' . $this->translate('labels.and') . ' ' : '') . $lastFull,
+                'days' => array_column(array_values($group['days']), 'key'),
+                'status' => $day['status'],
+                'is_open' => $day['is_open'],
+                'is_closed' => $day['is_closed'],
+                'is_24h' => $day['is_24h'],
+                'times' => $day['times'],
+                'times_formatted' => $day['times_formatted'],
+                'formatted' => $day['formatted'],
+                'contains_today' => $group['contains_today'],
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Öffnungszeiten für Suchmaschinen (schema.org OpeningHoursSpecification): reguläre Zeiten und
+     * kommende Sonderzeiten (geschlossen = opens/closes 00:00 mit validFrom/validThrough, wie von Google empfohlen).
+     *
+     * @param int|null $specialDays Sonderzeiten der nächsten so vielen Tage (null = alle kommenden, 0 = keine)
+     * @return list<array<string, string>> für "openingHoursSpecification"
+     */
+    public function getSchemaOrg(?int $specialDays = 365): array
+    {
+        if (!$this->hasData()) {
+            return [];
+        }
+        $out = [];
+        foreach (self::WEEKDAY_ORDER as $dayKey) {
+            $day = $this->data['regular'][$dayKey] ?? ['status' => 'closed'];
+            $dayOfWeek = 'https://schema.org/' . ucfirst($dayKey);
+            if ('24h' === ($day['status'] ?? '')) {
+                $out[] = ['@type' => 'OpeningHoursSpecification', 'dayOfWeek' => $dayOfWeek, 'opens' => '00:00', 'closes' => '23:59'];
+                continue;
+            }
+            if ('open' !== ($day['status'] ?? '')) {
+                continue;
+            }
+            foreach ((array) ($day['times'] ?? []) as $slot) {
+                if (!empty($slot['open']) && !empty($slot['close'])) {
+                    $out[] = ['@type' => 'OpeningHoursSpecification', 'dayOfWeek' => $dayOfWeek, 'opens' => $slot['open'], 'closes' => $slot['close']];
+                }
+            }
+        }
+        if (0 !== $specialDays) {
+            foreach ($this->getUpcomingSpecial($specialDays) as $special) {
+                $validity = ['validFrom' => $special['date_resolved'], 'validThrough' => $special['date_end_resolved']];
+                $slots = $special['is_open'] ? array_filter($special['times'], static fn ($t) => !empty($t['open']) && !empty($t['close'])) : [];
+                if ([] === $slots) {
+                    $out[] = ['@type' => 'OpeningHoursSpecification', 'opens' => '00:00', 'closes' => '00:00'] + $validity;
+                    continue;
+                }
+                foreach ($slots as $slot) {
+                    $out[] = ['@type' => 'OpeningHoursSpecification', 'opens' => $slot['open'], 'closes' => $slot['close']] + $validity;
+                }
+            }
+        }
+        return $out;
     }
 
     /**
@@ -571,7 +855,7 @@ class OpeningHoursHelper
         if (!$this->hasData()) {
             return null;
         }
-        $from = \DateTimeImmutable::createFromInterface($from ?? new \DateTimeImmutable());
+        $from = \DateTimeImmutable::createFromInterface($from ?? $this->getNow());
         $today = $from->setTime(0, 0);
         for ($i = 0; $i <= $maxDays; ++$i) {
             $day = $today->modify('+' . $i . ' days');
@@ -698,9 +982,16 @@ class OpeningHoursHelper
      */
     private function getTodayKey(): string
     {
-        return strtolower(date('l'));
+        return strtolower($this->getNow()->format('l'));
     }
     
+    /** Uhrzeit mit Zusatz („14:00 Uhr“ bzw. „14:00“) */
+    private function withSuffix(string $time): string
+    {
+        $suffix = $this->translate('labels.time_suffix');
+        return '' !== $suffix ? $time . ' ' . $suffix : $time;
+    }
+
     /**
      * Status-Label abrufen
      */
@@ -778,7 +1069,7 @@ class OpeningHoursHelper
      */
     private function resolveDate(string $date, ?int $year = null): ?string
     {
-        $year ??= (int) date('Y');
+        $year ??= (int) $this->getNow()->format('Y');
         if (empty($date)) {
             return null;
         }

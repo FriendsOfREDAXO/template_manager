@@ -3,6 +3,7 @@
 namespace FriendsOfRedaxo\TemplateManager\FieldRenderer;
 
 use FriendsOfRedaxo\TemplateManager\AbstractFieldRenderer;
+use FriendsOfRedaxo\TemplateManager\OpeningHoursHelper;
 
 /**
  * Renderer für strukturierte Öffnungszeiten
@@ -369,19 +370,29 @@ class OpeningHoursFieldRenderer extends AbstractFieldRenderer
         $html .= '</div>';
         $html .= '</div></div>';
         
+        // Chronologisch: laufende und kommende zuerst (wiederkehrende Feiertage mit ihrem nächsten Termin),
+        // vergangene einmalige Einträge ans Ende – markiert und mit einem Klick zu entfernen
+        $resolver = new OpeningHoursHelper(json_encode(['regular' => [], 'special' => array_values($special)]) ?: null);
+        $sorted = [];
+        foreach (array_values($special) as $index => $entry) {
+            $occ = is_array($entry) ? $resolver->resolveOccurrence($entry) : null;
+            $sorted[] = ['entry' => $entry, 'past' => (bool) ($occ['is_past'] ?? false), 'key' => ($occ['is_past'] ?? false ? '1' : '0') . ($occ['start'] ?? '9999') . sprintf('%05d', $index)];
+        }
+        usort($sorted, static fn ($a, $b) => strcmp($a['key'], $b['key']));
+        $pastCount = count(array_filter($sorted, static fn ($i) => $i['past']));
+
         // Manuell hinzufügen
-        $html .= '<div style="margin-bottom: 15px;">';
+        $html .= '<div class="oh-special-actions">';
         $html .= '<button type="button" class="btn btn-sm btn-success oh-add-special"><i class="rex-icon fa-plus"></i> Einzelnen Tag hinzufügen</button> ';
         $html .= '<button type="button" class="btn btn-sm btn-success oh-add-special-range"><i class="rex-icon fa-calendar-plus-o"></i> Zeitraum hinzufügen</button>';
+        $html .= '<button type="button" class="btn btn-sm btn-default oh-remove-past"' . (0 === $pastCount ? ' hidden' : '') . ' title="Einmalige Einträge, deren Datum vorbei ist – wiederkehrende Feiertage bleiben"><i class="rex-icon fa-eraser"></i> Vergangene entfernen (<span class="oh-past-count">' . $pastCount . '</span>)</button>';
         $html .= '</div>';
         
         // Liste der Sonderzeiten
         $html .= '<div class="oh-special-list">';
         
-        if (!empty($special)) {
-            foreach ($special as $index => $entry) {
-                $html .= $this->renderSpecialEntry($index, $entry);
-            }
+        foreach ($sorted as $index => $item) {
+            $html .= $this->renderSpecialEntry($index, (array) $item['entry'], $item['past']);
         }
         
         $html .= '</div>';
@@ -395,7 +406,7 @@ class OpeningHoursFieldRenderer extends AbstractFieldRenderer
      * Einzelnen Sonderzeiten-Eintrag rendern
      * @param array<string, mixed> $entry
      */
-    private function renderSpecialEntry(int $index, array $entry): string
+    private function renderSpecialEntry(int $index, array $entry, bool $past = false): string
     {
         $date = $entry['date'] ?? '';
         $name = $entry['name'] ?? '';
@@ -404,7 +415,7 @@ class OpeningHoursFieldRenderer extends AbstractFieldRenderer
         $isHoliday = $entry['holiday'] ?? false;
         $dateEnd = $isHoliday ? '' : (string) ($entry['date_end'] ?? '');
         
-        $html = '<div class="oh-special-entry panel panel-default" data-index="' . $index . '"' . ($isHoliday ? ' data-holiday="true"' : '') . '>';
+        $html = '<div class="oh-special-entry panel panel-default' . ($past ? ' oh-special-entry--past' : '') . '" data-index="' . $index . '"' . ($isHoliday ? ' data-holiday="true"' : '') . '>';
         $html .= '<div class="panel-body" style="display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;">';
         
         // Datum
@@ -426,9 +437,10 @@ class OpeningHoursFieldRenderer extends AbstractFieldRenderer
             $html .= '</div>';
         }
         
-        // Name/Bezeichnung
+        // Name/Bezeichnung – erscheint auf der Website als Grund („Jetzt geschlossen · Betriebsferien“)
         $html .= '<div style="flex: 0 0 180px;">';
-        $html .= '<input type="text" class="form-control input-sm oh-special-name" value="' . \rex_escape($name) . '" placeholder="Bezeichnung">';
+        $html .= '<input type="text" class="form-control input-sm oh-special-name" value="' . \rex_escape($name) . '" placeholder="Bezeichnung, z. B. Betriebsferien">';
+        $html .= '<small class="text-muted oh-past-badge"' . ($past ? '' : ' hidden') . '><i class="rex-icon fa-history"></i> vorbei</small>';
         $html .= '</div>';
         
         // Status
@@ -579,6 +591,23 @@ body.rex-theme-dark .opening-hours-container {
     background: var(--oh-readonly-bg) !important;
 }
 
+/* Sonderzeiten: Aktionen, vergangene Einträge */
+.oh-special-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 15px; }
+.oh-special-actions .oh-remove-past { margin-left: auto; }
+.oh-special-actions [hidden], .oh-past-badge[hidden] { display: none !important; }
+.oh-special-entry--past { opacity: .6; }
+.oh-special-entry--past:hover, .oh-special-entry--past:focus-within { opacity: 1; }
+.oh-past-badge { display: block; margin-top: 3px; }
+
+/* Vorschau: Woche zu einem Datum */
+.oh-pv-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 12px; }
+.oh-pv-controls label { margin: 0 4px 0 0; font-weight: 600; }
+.oh-pv-controls .oh-pv-date { width: auto; }
+.oh-pv-status { margin: 0 0 10px; }
+.oh-preview-table .oh-pv-special td { background: rgba(240, 173, 78, .12); }
+.oh-preview-table .oh-pv-reason { font-size: 12px; opacity: .85; }
+.oh-preview-table .oh-pv-date-cell { white-space: nowrap; opacity: .75; }
+
 /* Vorschau-Styles */
 .oh-preview-table {
     width: 100%;
@@ -681,6 +710,11 @@ body.rex-theme-dark .opening-hours-container {
         
         function handleChange(e) {
             const target = e.target;
+
+            if (target.classList.contains("oh-pv-date")) {
+                updatePreview();
+                return;
+            }
             
             // Status-Änderung bei Wochentag
             if (target.classList.contains("oh-status-select")) {
@@ -726,6 +760,28 @@ body.rex-theme-dark .opening-hours-container {
         function handleClick(e) {
             const target = e.target.closest("button, a");
             if (!target) return;
+
+            // Vorschau: Woche vor/zurück/heute
+            if (target.classList.contains("oh-pv-step")) {
+                e.preventDefault();
+                const input = container.querySelector(".oh-pv-date");
+                const step = parseInt(target.dataset.step, 10) || 0;
+                const d = step === 0 || !input.value ? new Date() : new Date(input.value + "T12:00:00");
+                d.setDate(d.getDate() + step);
+                input.value = iso(d);
+                updatePreview();
+                return;
+            }
+
+            // Vergangene einmalige Sonderzeiten entfernen
+            if (target.classList.contains("oh-remove-past")) {
+                e.preventDefault();
+                const past = container.querySelectorAll(".oh-special-entry--past");
+                if (!past.length || !window.confirm(past.length + (past.length === 1 ? " vergangener Eintrag wird" : " vergangene Einträge werden") + " entfernt. Wiederkehrende Feiertage bleiben. Wirksam nach dem Speichern.")) return;
+                past.forEach(el => el.remove());
+                updateValue();
+                return;
+            }
             
             // Zeitfenster hinzufügen
             if (target.classList.contains("oh-add-time")) {
@@ -972,7 +1028,7 @@ body.rex-theme-dark .opening-hours-container {
 
             div.innerHTML = \'<div class="panel-body" style="display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;">\' +
                 \'<div style="flex: 0 0 140px;">\' + dateInput + \'</div>\' + endInput +
-                \'<div style="flex: 0 0 180px;"><input type="text" class="form-control input-sm oh-special-name" value="\' + escapeAttr(data.name || "") + \'" placeholder="\' + (data.range ? "z. B. Betriebsferien" : "Bezeichnung") + \'"></div>\' +
+                \'<div style="flex: 0 0 180px;"><input type="text" class="form-control input-sm oh-special-name" value="\' + escapeAttr(data.name || "") + \'" placeholder="\' + (data.range ? "z. B. Betriebsferien" : "Bezeichnung") + \'"><small class="text-muted oh-past-badge" hidden><i class="rex-icon fa-history"></i> vorbei</small></div>\' +
                 \'<div style="flex: 0 0 130px;"><select class="form-control input-sm oh-special-status">\' +
                     \'<option value="open"\' + (data.status === "open" ? " selected" : "") + \'>Geöffnet</option>\' +
                     \'<option value="closed"\' + (data.status === "closed" ? " selected" : "") + \'>Geschlossen</option>\' +
@@ -1055,85 +1111,158 @@ body.rex-theme-dark .opening-hours-container {
             updatePreview();
         }
         
+        // ---- Regeln wie OpeningHoursHelper (Sonderzeit vor regulärer Zeit, einzelner Tag vor Zeitraum)
+        function pad(n) { return (n < 10 ? "0" : "") + n; }
+        function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+        function easterDate(year) {
+            const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
+            const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+            const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+            const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+            return new Date(year, month - 1, day);
+        }
+        function resolveSpecial(dateStr, year) {
+            dateStr = String(dateStr || "");
+            if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dateStr)) return dateStr;
+            if (/^[0-9]{2}-[0-9]{2}$/.test(dateStr)) return year + "-" + dateStr;
+            if (dateStr.indexOf("easter") === 0) {
+                const e = easterDate(year);
+                e.setDate(e.getDate() + (parseInt(dateStr.slice(6), 10) || 0));
+                return iso(e);
+            }
+            return null;
+        }
+        function isFixed(dateStr) { return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(dateStr || "")); }
+        function endOf(entry, start) {
+            const end = String(entry.date_end || "");
+            return isFixed(entry.date) && isFixed(end) && end >= start ? end : start;
+        }
+        function dayRule(data, d) {
+            const date = iso(d), year = d.getFullYear();
+            let range = null;
+            for (const sp of data.special || []) {
+                const start = resolveSpecial(sp.date, year);
+                if (!start) continue;
+                const end = endOf(sp, start);
+                if (end !== start) {
+                    if (!range && start <= date && date <= end) range = sp;
+                    continue;
+                }
+                if (start === date) return { status: sp.status || "closed", times: sp.times || [], special: sp };
+            }
+            if (range) return { status: range.status || "closed", times: range.times || [], special: range };
+            const key = WEEKDAY_KEYS[d.getDay() === 0 ? 6 : d.getDay() - 1];
+            const reg = (data.regular || {})[key] || { status: "closed", times: [] };
+            return { status: reg.status || "closed", times: reg.times || [], special: null };
+        }
+        function occurrence(entry, todayIso) {
+            if (isFixed(entry.date)) {
+                const end = endOf(entry, entry.date);
+                return { start: entry.date, end: end, past: end < todayIso, recurring: false };
+            }
+            const year = parseInt(todayIso.slice(0, 4), 10);
+            let start = resolveSpecial(entry.date, year);
+            if (!start) return null;
+            if (start < todayIso) start = resolveSpecial(entry.date, year + 1);
+            return { start: start, end: start, past: false, recurring: true };
+        }
+        function slotsText(rule) {
+            if (rule.status === "closed") return "Geschlossen";
+            if (rule.status === "24h") return "24 Stunden geöffnet";
+            const t = (rule.times || []).filter(s => s.open && s.close).map(s => s.open + " – " + s.close);
+            return t.length ? t.join(", ") + " Uhr" : "–";
+        }
+        function shortDate(isoStr) { const p = isoStr.split("-"); return p[2] + "." + p[1] + "."; }
+
+        // Vergangene einmalige Sonderzeiten markieren (live, auch nach dem Ändern eines Datums)
+        function markPast() {
+            const todayIso = iso(new Date());
+            let count = 0;
+            container.querySelectorAll(".oh-special-entry").forEach(entry => {
+                const endInput = entry.querySelector(".oh-special-date-end");
+                const occ = occurrence({ date: entry.querySelector(".oh-special-date").value, date_end: endInput ? endInput.value : "" }, todayIso);
+                const past = !!(occ && occ.past);
+                entry.classList.toggle("oh-special-entry--past", past);
+                const badge = entry.querySelector(".oh-past-badge");
+                if (badge) badge.hidden = !past;
+                if (past) count++;
+            });
+            const btn = container.querySelector(".oh-remove-past");
+            if (btn) {
+                btn.hidden = count === 0;
+                const c = btn.querySelector(".oh-past-count");
+                if (c) c.textContent = count;
+            }
+        }
+
         function updatePreview() {
             const previewDiv = container.querySelector(".opening-hours-preview");
             if (!previewDiv) return;
-            
-            const today = new Date();
-            const todayDay = WEEKDAY_KEYS[today.getDay() === 0 ? 6 : today.getDay() - 1];
-            
-            let html = \'<table class="oh-preview-table">\';
-            html += \'<thead><tr><th>Tag</th><th>Öffnungszeiten</th></tr></thead>\';
-            html += \'<tbody>\';
-            
-            container.querySelectorAll(".oh-day-row").forEach(row => {
-                const day = row.dataset.day;
-                const status = row.querySelector(".oh-status-select").value;
-                const isToday = (day === todayDay);
-                
-                html += \'<tr class="\' + (isToday ? "oh-today" : "") + \'">\';
-                html += \'<td>\' + WEEKDAYS[day] + (isToday ? " <small>(heute)</small>" : "") + \'</td>\';
-                
-                if (status === "closed") {
-                    html += \'<td class="oh-closed">Geschlossen</td>\';
-                } else if (status === "24h") {
-                    html += \'<td class="oh-24h">24 Stunden geöffnet</td>\';
-                } else {
+            markPast();
+            let data;
+            try { data = JSON.parse(valueInput.value || "{}"); } catch (err) { data = {}; }
+            if (!data.regular) {
+                // leeres Feld: Vorschau aus den angezeigten Zeiten
+                data = { regular: {}, special: [] };
+                container.querySelectorAll(".oh-day-row").forEach(row => {
                     const times = [];
-                    row.querySelectorAll(".oh-time-slot").forEach(slot => {
-                        const open = slot.querySelector(".oh-time-open").value;
-                        const close = slot.querySelector(".oh-time-close").value;
-                        if (open && close) {
-                            times.push(open + " – " + close + " Uhr");
-                        }
-                    });
-                    html += \'<td>\' + (times.length ? times.join(", ") : "–") + \'</td>\';
-                }
-                
-                html += \'</tr>\';
-            });
-            
-            html += \'</tbody></table>\';
-            
-            // Sonderzeiten
-            const specials = container.querySelectorAll(".oh-special-entry");
-            if (specials.length > 0) {
-                html += \'<div class="oh-preview-special">\';
-                html += \'<h4><i class="rex-icon fa-calendar"></i> Sonderöffnungszeiten</h4>\';
-                html += \'<table class="oh-preview-table"><tbody>\';
-                
-                specials.forEach(entry => {
-                    const date = entry.querySelector(".oh-special-date").value;
-                    const endInput = entry.querySelector(".oh-special-date-end");
-                    const dateEnd = endInput && endInput.value > date ? endInput.value : "";
-                    const name = escapeHtml(entry.querySelector(".oh-special-name").value);
-                    const status = entry.querySelector(".oh-special-status").value;
-                    const when = dateEnd ? formatDate(date) + " – " + formatDate(dateEnd) : formatDate(date);
-
-                    html += \'<tr>\';
-                    html += \'<td>\' + (name ? name + " <small>(" + when + ")</small>" : when) + \'</td>\';
-                    
-                    if (status === "closed") {
-                        html += \'<td class="oh-closed">Geschlossen</td>\';
-                    } else {
-                        const times = [];
-                        entry.querySelectorAll(".oh-time-slot").forEach(slot => {
-                            const open = slot.querySelector(".oh-time-open").value;
-                            const close = slot.querySelector(".oh-time-close").value;
-                            if (open && close) {
-                                times.push(open + " – " + close + " Uhr");
-                            }
-                        });
-                        html += \'<td>\' + (times.length ? times.join(", ") : "–") + \'</td>\';
-                    }
-                    
-                    html += \'</tr>\';
+                    row.querySelectorAll(".oh-time-slot").forEach(slot => times.push({ open: slot.querySelector(".oh-time-open").value, close: slot.querySelector(".oh-time-close").value }));
+                    data.regular[row.dataset.day] = { status: row.querySelector(".oh-status-select").value, times: times };
                 });
-                
-                html += \'</tbody></table></div>\';
             }
-            
-            previewDiv.innerHTML = html;
+
+            if (!previewDiv.querySelector(".oh-pv-out")) {
+                previewDiv.innerHTML = "<div class=\"oh-pv-controls\"><label>Woche mit dem</label>"
+                    + "<input type=\"date\" class=\"form-control input-sm oh-pv-date\" aria-label=\"Datum für die Vorschau\">"
+                    + "<button type=\"button\" class=\"btn btn-xs btn-default oh-pv-step\" data-step=\"-7\" title=\"Vorige Woche\"><i class=\"rex-icon fa-chevron-left\"></i></button>"
+                    + "<button type=\"button\" class=\"btn btn-xs btn-default oh-pv-step\" data-step=\"0\">Heute</button>"
+                    + "<button type=\"button\" class=\"btn btn-xs btn-default oh-pv-step\" data-step=\"7\" title=\"Nächste Woche\"><i class=\"rex-icon fa-chevron-right\"></i></button>"
+                    + "</div><div class=\"oh-pv-out\" aria-live=\"polite\"></div>";
+                previewDiv.querySelector(".oh-pv-date").value = iso(new Date());
+            }
+            const dateInput = previewDiv.querySelector(".oh-pv-date");
+            const base = dateInput.value ? new Date(dateInput.value + "T12:00:00") : new Date();
+            const monday = new Date(base);
+            monday.setDate(base.getDate() - (base.getDay() === 0 ? 6 : base.getDay() - 1));
+            const todayIso = iso(new Date());
+
+            // Status für den gewählten Tag (zur aktuellen Uhrzeit)
+            const now = new Date();
+            const pick = dayRule(data, base);
+            const clock = pad(now.getHours()) + ":" + pad(now.getMinutes());
+            const openNow = pick.status === "24h" || (pick.status === "open" && (pick.times || []).some(s => s.open && s.close && clock >= s.open && (clock < s.close || s.close <= s.open)));
+            const reason = pick.special && pick.special.name ? " · " + escapeHtml(pick.special.name) : "";
+            let html = "<p class=\"oh-pv-status\"><strong>" + (iso(base) === todayIso ? "Jetzt" : "Am " + shortDate(iso(base)) + " um " + clock + " Uhr") + ": "
+                + (openNow ? "<span class=\"text-success\">geöffnet</span>" : "<span class=\"text-danger\">geschlossen</span>") + "</strong>" + reason + "</p>";
+
+            html += "<table class=\"oh-preview-table\"><thead><tr><th>Tag</th><th>Datum</th><th>Öffnungszeiten</th></tr></thead><tbody>";
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const rule = dayRule(data, d);
+                const isToday = iso(d) === todayIso;
+                const cls = [isToday ? "oh-today" : "", rule.special ? "oh-pv-special" : ""].join(" ").trim();
+                html += "<tr class=\"" + cls + "\"><td>" + WEEKDAYS[WEEKDAY_KEYS[i]] + (isToday ? " <small>(heute)</small>" : "") + "</td>"
+                    + "<td class=\"oh-pv-date-cell\">" + shortDate(iso(d)) + "</td>"
+                    + "<td class=\"" + (rule.status === "closed" ? "oh-closed" : (rule.status === "24h" ? "oh-24h" : "")) + "\">" + slotsText(rule)
+                    + (rule.special ? " <span class=\"oh-pv-reason\"><i class=\"rex-icon fa-calendar\"></i> " + escapeHtml(rule.special.name || "Sonderzeit") + "</span>" : "") + "</td></tr>";
+            }
+            html += "</tbody></table>";
+
+            // Kommende Sonderzeiten (laufende und die nächsten 12 Monate), chronologisch
+            const upcoming = (data.special || []).map(sp => ({ sp: sp, occ: occurrence(sp, todayIso) }))
+                .filter(x => x.occ && !x.occ.past)
+                .sort((a, b) => a.occ.start < b.occ.start ? -1 : (a.occ.start > b.occ.start ? 1 : 0));
+            if (upcoming.length) {
+                html += "<div class=\"oh-preview-special\"><h4><i class=\"rex-icon fa-calendar\"></i> Kommende Sonderzeiten</h4><table class=\"oh-preview-table\"><tbody>";
+                upcoming.forEach(x => {
+                    const when = x.occ.end !== x.occ.start ? shortDate(x.occ.start) + " – " + shortDate(x.occ.end) : shortDate(x.occ.start);
+                    const running = x.occ.start <= todayIso ? " <small class=\"text-success\">(läuft)</small>" : "";
+                    html += "<tr><td>" + escapeHtml(x.sp.name || "Sonderzeit") + running + "</td><td class=\"oh-pv-date-cell\">" + when + "</td><td class=\"" + (x.sp.status === "closed" ? "oh-closed" : "") + "\">" + slotsText({ status: x.sp.status || "closed", times: x.sp.times || [] }) + "</td></tr>";
+                });
+                html += "</tbody></table></div>";
+            }
+            previewDiv.querySelector(".oh-pv-out").innerHTML = html;
         }
         
         function formatDate(dateStr) {
