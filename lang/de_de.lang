@@ -111,3 +111,11 @@ template_manager_expand_all = Alle aufklappen
 template_manager_collapse_all = Alle zuklappen
 template_manager_group_fields = {0} Felder
 template_manager_group_empty = {0} leer
+
+# Bedienung der Einstellungsseiten
+template_manager_reset = Standard wiederherstellen
+template_manager_reset_on = an
+template_manager_reset_off = aus
+template_manager_unsaved_one = 1 ungespeicherte Änderung
+template_manager_unsaved_many = {0} ungespeicherte Änderungen
+template_manager_domain_default = Standard-Domain (alle übrigen Adressen)

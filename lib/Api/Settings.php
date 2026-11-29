@@ -76,10 +76,10 @@ class Settings extends rex_api_function
                 continue;
             }
             $setting = $template['settings'][$fieldKey];
-            $html .= '<div class="tm-field' . ($fieldKey === $key ? ' tm-field--focus' : '') . '" data-tm-key="' . rex_escape($fieldKey) . '">';
-            $html .= FieldRendererManager::renderField($setting, (string) ($saved[$fieldKey] ?? $setting['default']), $clangId);
-            $html .= '</div>';
+            $html .= FieldRendererManager::renderFieldBlock($setting, (string) ($saved[$fieldKey] ?? $setting['default']), $clangId, $fieldKey === $key ? 'tm-field--focus' : '', ['data-tm-key' => $fieldKey]);
         }
+
+        $html = '<div class="tm-fields">' . $html . '</div>';
 
         $domain = rex_yrewrite::getDomainById($domainId);
         rex_response::sendJson([

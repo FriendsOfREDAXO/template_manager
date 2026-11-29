@@ -16,7 +16,7 @@ class CheckboxFieldRenderer extends AbstractFieldRenderer
     
     public function render(array $setting, string $value, string $name, int $clangId): string
     {
-        $html = $this->renderFormGroupStart($setting);
+        $html = $this->renderFormGroupStart($setting, false);
         
         $checked = $value === '1' || $value === 'true' ? 'checked' : '';
         

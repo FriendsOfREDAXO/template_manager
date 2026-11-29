@@ -9,6 +9,11 @@ $parser = new TemplateParser();
 $templates = $parser->getAllTemplates();
 $domains = rex_yrewrite::getDomains();
 
+// Nur ein Template mit Einstellungen: gleich zu den Einstellungen statt erst über die Übersicht
+if (1 === count($templates)) {
+    rex_response::sendRedirect(rex_url::backendPage('template_manager/config', ['template_id' => $templates[0]['id']], false));
+}
+
 $content = '<div class="rex-addon-output">';
 
 // Kurze Einleitung

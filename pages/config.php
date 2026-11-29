@@ -101,7 +101,7 @@ if ($showCopyBtn) {
         if ((int) $domain->getId() === $selectedDomainId) {
             continue;
         }
-        $copyTargetOptions .= '<option value="' . rex_escape($domain->getId()) . '">' . rex_escape($domain->getName()) . '</option>';
+        $copyTargetOptions .= '<option value="' . rex_escape($domain->getId()) . '">' . rex_escape('default' === $domain->getName() ? $addon->i18n('template_manager_domain_default') : $domain->getName()) . '</option>';
     }
     foreach ($clangs as $clang) {
         $copyLangChecks .= '<label class="checkbox-inline">';
@@ -111,50 +111,41 @@ if ($showCopyBtn) {
     }
 }
 
-// Template & Domain Auswahl
-$content = '<div class="alert alert-info" style="box-shadow: 0 4px 12px rgba(0,0,0,0.15);">';
-$content .= '<div class="row">';
-$content .= '<div class="col-md-6">';
-$content .= '<div class="form-group">';
-$content .= '<label style="font-weight: 600; font-size: 14px;"><i class="rex-icon fa-file-code-o"></i> ' . $addon->i18n('template_manager_select_template') . '</label>';
-$content .= '<select class="form-control selectpicker" data-size="10" data-live-search="true" id="template-select" onchange="window.location.href=\'?page=template_manager/config&template_id=\'+this.value+\'&domain_id=' . $selectedDomainId . '\'">';
-
-foreach ($templates as $tpl) {
-    $selected = $tpl['id'] === $selectedTemplateId ? 'selected' : '';
-    $content .= '<option value="' . $tpl['id'] . '" ' . $selected . '>' . rex_escape($tpl['name']) . '</option>';
+// Template & Domain: kompakte Kopfzeile – eine Auswahlliste nur, wenn es mehr als eine Möglichkeit gibt
+$domainLabel = static fn ($domain): string => 'default' === $domain->getName() && count($domains) > 1
+    ? $addon->i18n('template_manager_domain_default')
+    : $domain->getName();
+$content = '<div class="tm-context">';
+if (count($templates) > 1) {
+    $content .= '<div class="tm-context__item"><label for="template-select"><i class="rex-icon fa-file-code-o" aria-hidden="true"></i> ' . $addon->i18n('template_manager_select_template') . '</label>';
+    $content .= '<select class="form-control selectpicker" data-size="10" data-live-search="true" data-width="auto" id="template-select" onchange="window.location.href=\'?page=template_manager/config&template_id=\'+this.value+\'&domain_id=' . $selectedDomainId . '\'">';
+    foreach ($templates as $tpl) {
+        $selected = $tpl['id'] === $selectedTemplateId ? 'selected' : '';
+        $content .= '<option value="' . $tpl['id'] . '" ' . $selected . '>' . rex_escape($tpl['name']) . '</option>';
+    }
+    $content .= '</select></div>';
 }
-
-$content .= '</select>';
-$content .= '</div>';
-$content .= '</div>';
-
-$content .= '<div class="col-md-6">';
-$content .= '<div class="form-group">';
-$content .= '<label style="font-weight: 600; font-size: 14px;"><i class="rex-icon fa-globe"></i> ' . $addon->i18n('template_manager_select_domain') . '</label>';
-$content .= '<select class="form-control selectpicker" data-size="10" id="domain-select" onchange="window.location.href=\'?page=template_manager/config&template_id=' . $selectedTemplateId . '&domain_id=\'+this.value">';
-
-foreach ($domains as $domain) {
-    $selected = (int) $domain->getId() === $selectedDomainId ? 'selected' : '';
-    $content .= '<option value="' . $domain->getId() . '" ' . $selected . '>' . rex_escape($domain->getName()) . '</option>';
+if (count($domains) > 1) {
+    $content .= '<div class="tm-context__item"><label for="domain-select"><i class="rex-icon fa-globe" aria-hidden="true"></i> ' . $addon->i18n('template_manager_select_domain') . '</label>';
+    $content .= '<select class="form-control selectpicker" data-size="10" data-width="auto" id="domain-select" onchange="window.location.href=\'?page=template_manager/config&template_id=' . $selectedTemplateId . '&domain_id=\'+this.value">';
+    foreach ($domains as $domain) {
+        $selected = (int) $domain->getId() === $selectedDomainId ? 'selected' : '';
+        $content .= '<option value="' . $domain->getId() . '" ' . $selected . '>' . rex_escape($domainLabel($domain)) . '</option>';
+    }
+    $content .= '</select></div>';
+} elseif ($domains) {
+    $content .= '<div class="tm-context__item"><span class="tm-context__static"><i class="rex-icon fa-globe" aria-hidden="true"></i> ' . rex_escape($currentDomainName) . '</span></div>';
 }
-
-$content .= '</select>';
-$content .= '</div>'; // form-group
-$content .= '</div>'; // col-md-6
-$content .= '</div>'; // row
+if ($showCopyBtn) {
+    $content .= '<div class="tm-context__item tm-context__more">';
+    $content .= '<button type="button" data-toggle="collapse" data-target="#tm-copy-panel" class="btn btn-default btn-sm" aria-expanded="false" aria-controls="tm-copy-panel">';
+    $content .= '<i class="rex-icon fa-copy" aria-hidden="true"></i> ' . $addon->i18n('template_manager_copy_settings_btn');
+    $content .= '</button></div>';
+}
+$content .= '</div>'; // tm-context
 
 if ($showCopyBtn) {
     $copyPageUrl = rex_url::backendPage('template_manager/config', ['template_id' => $selectedTemplateId, 'domain_id' => $selectedDomainId]);
-    $content .= '<div style="border-top:1px solid rgba(0,0,0,.1); margin-top:8px; padding-top:8px; text-align:right;">';
-    $content .= '<button type="button" data-toggle="collapse" data-target="#tm-copy-panel" class="btn btn-primary">';
-    $content .= '<i class="rex-icon fa-copy"></i> ' . $addon->i18n('template_manager_copy_settings_btn');
-    $content .= '</button>';
-    $content .= '</div>';
-}
-
-$content .= '</div>'; // alert
-
-if ($showCopyBtn) {
     $content .= '<div class="collapse" id="tm-copy-panel">';
     $content .= '<div class="panel panel-default" style="margin-top:8px;">';
     $content .= '<div class="panel-heading"><strong><i class="rex-icon fa-copy"></i> ' . $addon->i18n('template_manager_copy_settings_btn') . '</strong></div>';
@@ -215,7 +206,8 @@ if (!$templateData) {
     exit;
 }
 
-// Formular-Body mit Tabs aufbauen
+// Formular-Body mit Tabs aufbauen (Sprach-Tabs nur bei mehreren Sprachen)
+$multiLang = count($clangs) > 1;
 $panel = '';
 
 // Sprach-Tabs Content
@@ -225,7 +217,8 @@ foreach ($clangs as $clang) {
     $active = $clang->getId() === rex_clang::getStartId() ? 'active in' : '';
     $panel .= '<div role="tabpanel" class="tab-pane fade ' . $active . '" id="lang-' . $clang->getId() . '">';
 
-    // Nur Sprach-Info im Tab anzeigen (Domain + Template sind bereits oben sichtbar)
+    // Sprach-Info nur bei mehreren Sprachen (Domain + Template sind bereits oben sichtbar)
+    if ($multiLang) {
     $panel .= '<div class="alert alert-info" style="margin-top: 1rem;">';
     $panel .= '<strong><i class="rex-icon fa-language"></i> ' . $addon->i18n('template_manager_config_language_label') . '</strong> ';
     $panel .= '<strong>' . rex_escape($clang->getName()) . '</strong>';
@@ -233,6 +226,7 @@ foreach ($clangs as $clang) {
         $panel .= ' <span class="label label-info">Fallback</span>';
     }
     $panel .= '</div>';
+    }
 
     // Gespeicherte Werte laden
     $manager = new TemplateManager();
@@ -335,7 +329,7 @@ foreach ($clangs as $clang) {
             $panel .= '</div>';
 
             $panel .= '<div id="' . $collapseId . '" class="panel-collapse collapse' . ($isFirstGroup ? ' in' : '') . '">';
-            $panel .= '<div class="panel-body">';
+            $panel .= '<div class="panel-body"><div class="tm-fields">';
 
             // Felder dieser Gruppe rendern
             foreach ($group['fields'] as $fieldKey) {
@@ -344,13 +338,11 @@ foreach ($clangs as $clang) {
                     // Suchtext: Bezeichnung, Schlüssel und Beschreibung
                     $searchText = mb_strtolower(trim(($setting['label'] ?? '') . ' ' . $setting['key'] . ' ' . ($setting['description'] ?? '')));
                     $fieldAnchor = 'tm-field-' . $setting['key'] . ($clang->getId() !== rex_clang::getStartId() ? '-' . $clang->getId() : '');
-                    $panel .= '<div class="tm-field" id="' . rex_escape($fieldAnchor) . '" data-tm-field="' . rex_escape($searchText) . '">';
-                    $panel .= FieldRendererManager::renderField($setting, $savedValues[$setting['key']] ?? $setting['default'], $clang->getId());
-                    $panel .= '</div>';
+                    $panel .= FieldRendererManager::renderFieldBlock($setting, (string) ($savedValues[$setting['key']] ?? $setting['default']), $clang->getId(), '', ['id' => $fieldAnchor, 'data-tm-field' => $searchText]);
                 }
             }
 
-            $panel .= '</div>'; // panel-body
+            $panel .= '</div></div>'; // tm-fields, panel-body
             $panel .= '</div>'; // collapse
             $panel .= '</div>'; // panel
 
@@ -360,9 +352,11 @@ foreach ($clangs as $clang) {
         $panel .= '</div>'; // panel-group
     } else {
         // Keine Gruppen: Alte Darstellung ohne Akkordeons
+        $panel .= '<div class="tm-fields">';
         foreach ($templateData['settings'] as $setting) {
-            $panel .= FieldRendererManager::renderField($setting, $savedValues[$setting['key']] ?? $setting['default'], $clang->getId());
+            $panel .= FieldRendererManager::renderFieldBlock($setting, (string) ($savedValues[$setting['key']] ?? $setting['default']), $clang->getId());
         }
+        $panel .= '</div>';
     }
 
     $panel .= '</div>'; // tab-pane
@@ -371,8 +365,8 @@ foreach ($clangs as $clang) {
 $panel .= '</div>'; // tab-content
 
 // Tab-Navigation für Sprachen aufbauen
-$options = '<ul class="nav nav-tabs" id="rex-js-template-manager-tabs">';
-foreach ($clangs as $clang) {
+$options = '';
+foreach ($multiLang ? $clangs : [] as $clang) {
     $options .= '<li><a href="#lang-' . $clang->getId() . '" data-toggle="tab">';
     $options .= rex_escape($clang->getName());
     if ($clang->getId() === rex_clang::getStartId()) {
@@ -380,12 +374,13 @@ foreach ($clangs as $clang) {
     }
     $options .= '</a></li>';
 }
-$options .= '</ul>';
+$options = '' !== $options ? '<ul class="nav nav-tabs" id="rex-js-template-manager-tabs">' . $options . '</ul>' : '';
 
 // Save-Button
 $buttons = '<button class="btn btn-save rex-form-aligned" type="submit" name="save" value="1">';
 $buttons .= '<i class="rex-icon rex-icon-save"></i> ' . $addon->i18n('template_manager_save');
 $buttons .= '</button>';
+$buttons .= '<span class="tm-dirty" data-tm-dirty hidden><i class="rex-icon fa-pencil" aria-hidden="true"></i> <span data-tm-dirty-text></span></span>';
 
 // Formular mit Fragment rendern
 $fragment = new rex_fragment();
@@ -398,7 +393,7 @@ $formContent = $fragment->parse('core/page/section.php');
 
 // Formular-Wrapper
 $formContent = '
-<form method="post" class="tm-config-form">
+<form method="post" class="tm-config-form" data-tm-form data-tm-dirty-one="' . rex_escape($addon->i18n('template_manager_unsaved_one')) . '" data-tm-dirty-many="' . rex_escape($addon->i18n('template_manager_unsaved_many')) . '">
     <input type="hidden" name="template_id" value="' . $selectedTemplateId . '">
     <input type="hidden" name="domain_id" value="' . $selectedDomainId . '">
     ' . $formContent . '
@@ -414,7 +409,7 @@ $formContent = '
 .tm-group .panel-title > a { display: flex; align-items: center; gap: 6px; }
 .tm-group__icon { width: 1.3em; text-align: center; opacity: .75; }
 .tm-group__meta { margin-left: auto; font-size: 12px; font-weight: 400; opacity: .7; white-space: nowrap; }
-.tm-group__empty { color: #c2410c; font-weight: 600; }
+.tm-group__empty { font-weight: 600; }
 .tm-field.tm-field--hit > .form-group { border-left: 3px solid #4b9ad9; padding-left: 10px; }
 .tm-field--focus > .form-group { border-left: 3px solid #f0ad4e; padding-left: 10px; animation: tm-focus 1.6s ease-out; }
 @keyframes tm-focus { from { background: rgba(240, 173, 78, .25); } to { background: transparent; } }
@@ -499,10 +494,6 @@ jQuery(function($) {
 ';
 
 // Template & Domain Auswahl oben, dann Formular
-$fragment = new rex_fragment();
-$fragment->setVar('title', $addon->i18n('template_manager_configure'), false);
-$fragment->setVar('body', $content, false);
-echo $fragment->parse('core/page/section.php');
-
+echo $content;
 echo $formContent;
 

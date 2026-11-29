@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen am Template Manager werden in dieser Datei dokumentiert.
 
+## [1.9.0] - 2026-11-29
+
+### Changed – übersichtlicher für Redakteure
+- 🧭 **Kompakte Kopfzeile** statt des großen Auswahlkastens: Template- und Domain-Auswahl erscheinen nur, wenn es mehr als eine Möglichkeit gibt; sonst steht die Domain als Text da. „Einstellungen kopieren nach …“ ist ein unauffälliger Knopf rechts
+- 🌐 **Eine Sprache = keine Sprach-Tabs** und kein Sprach-Hinweiskasten (Einstellungen und globale Werte)
+- ▦ **Felder im Raster:** kurze Felder (Text, Telefon, E-Mail, Auswahl, Datum, Checkbox, Link, Medium …) stehen nebeneinander, lange (Textbereiche, Listen, Öffnungszeiten, Hinweise) über die volle Breite – auch im Einstellungsfenster
+- 📝 **Beschreibung als Hilfetext unter dem Label** statt klein in Klammern im Label
+- Pseudo-Domain „default“ heißt in der Auswahl „Standard-Domain (alle übrigen Adressen)“, sobald es echte Domains gibt
+- Nur ein Template mit Einstellungen: *Einstellungen* führt direkt zum Formular
+- Gruppen-Hinweis „x leer“ nicht mehr in Warnfarbe
+
+### Added – sicherer bedienen
+- ↩️ **Standard wiederherstellen** je Feld (Text, Auswahl, Farbe, Datum, Checkbox, Textbereich) – erscheint nur, solange der Wert vom Standard abweicht, mit Anzeige des Standards (bei Auswahllisten die Bezeichnung statt des Schlüssels)
+- ✏️ **Ungespeicherte Änderungen** werden am Feld markiert und in der Speicherleiste gezählt; beim Verlassen der Seite fragt der Browser nach
+- `FieldRendererManager::renderFieldBlock()`, `::renderResetControl()`, `::isWide()` für eigene Seiten
+
+### Removed
+- Hinweis „Standardwert: …“ unter jedem Feld (zeigte bei Auswahllisten die komplette Optionsliste). `AbstractFieldRenderer::renderFormGroupEnd()` gibt nur noch `</div>` aus, der Parameter `$showDefault` bleibt für eigene Renderer erhalten
+
 ## [1.8.0] - 2026-10-30
 
 ### Added

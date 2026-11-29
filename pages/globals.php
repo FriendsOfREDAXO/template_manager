@@ -31,6 +31,7 @@ if (empty($parsed['settings'])) {
 }
 
 // Formular-Body mit Tabs aufbauen (identisch zu config.php)
+$multiLang = count($clangs) > 1;
 $panel = '';
 $panel .= '<div class="tab-content">';
 
@@ -41,7 +42,8 @@ foreach ($clangs as $clang) {
     $active = $clang->getId() === rex_clang::getStartId() ? 'active in' : '';
     $panel .= '<div role="tabpanel" class="tab-pane fade ' . $active . '" id="global-lang-' . $clang->getId() . '">';
 
-    // Sprach-Info im Tab
+    // Sprach-Info nur bei mehreren Sprachen
+    if ($multiLang) {
     $panel .= '<div class="alert alert-info" style="margin-top: 1rem;">';
     $panel .= '<strong><i class="rex-icon fa-language"></i> ' . $addon->i18n('template_manager_config_language_label') . '</strong> ';
     $panel .= '<strong>' . rex_escape($clang->getName()) . '</strong>';
@@ -49,6 +51,7 @@ foreach ($clangs as $clang) {
         $panel .= ' <span class="label label-info">Fallback</span>';
     }
     $panel .= '</div>';
+    }
 
     // Gespeicherte Werte laden
     $savedValues = $manager->getGlobalConfig($clang->getId());
@@ -103,16 +106,16 @@ foreach ($clangs as $clang) {
             $panel .= '</div>';
 
             $panel .= '<div id="' . $collapseId . '" class="panel-collapse collapse' . ($isFirstGroup ? ' in' : '') . '">';
-            $panel .= '<div class="panel-body">';
+            $panel .= '<div class="panel-body"><div class="tm-fields">';
 
             foreach ($group['fields'] as $fieldKey) {
                 if (isset($parsed['settings'][$fieldKey])) {
                     $setting = $parsed['settings'][$fieldKey];
-                    $panel .= FieldRendererManager::renderField($setting, $savedValues[$setting['key']] ?? $setting['default'], $clang->getId());
+                    $panel .= FieldRendererManager::renderFieldBlock($setting, (string) ($savedValues[$setting['key']] ?? $setting['default']), $clang->getId());
                 }
             }
 
-            $panel .= '</div>'; // panel-body
+            $panel .= '</div></div>'; // tm-fields, panel-body
             $panel .= '</div>'; // collapse
             $panel .= '</div>'; // panel
 
@@ -122,9 +125,11 @@ foreach ($clangs as $clang) {
         $panel .= '</div>'; // panel-group
     } else {
         // Keine Gruppen: Felder direkt
+        $panel .= '<div class="tm-fields">';
         foreach ($parsed['settings'] as $setting) {
-            $panel .= FieldRendererManager::renderField($setting, $savedValues[$setting['key']] ?? $setting['default'], $clang->getId());
+            $panel .= FieldRendererManager::renderFieldBlock($setting, (string) ($savedValues[$setting['key']] ?? $setting['default']), $clang->getId());
         }
+        $panel .= '</div>';
     }
 
     $panel .= '</div>'; // tab-pane
@@ -133,8 +138,8 @@ foreach ($clangs as $clang) {
 $panel .= '</div>'; // tab-content
 
 // Tab-Navigation für Sprachen aufbauen
-$options = '<ul class="nav nav-tabs" id="rex-js-global-manager-tabs">';
-foreach ($clangs as $clang) {
+$options = '';
+foreach ($multiLang ? $clangs : [] as $clang) {
     $options .= '<li><a href="#global-lang-' . $clang->getId() . '" data-toggle="tab">';
     $options .= rex_escape($clang->getName());
     if ($clang->getId() === rex_clang::getStartId()) {
@@ -142,12 +147,13 @@ foreach ($clangs as $clang) {
     }
     $options .= '</a></li>';
 }
-$options .= '</ul>';
+$options = '' !== $options ? '<ul class="nav nav-tabs" id="rex-js-global-manager-tabs">' . $options . '</ul>' : '';
 
 // Save-Button
 $buttons = '<button class="btn btn-save rex-form-aligned" type="submit" name="save" value="1">';
 $buttons .= '<i class="rex-icon rex-icon-save"></i> ' . $addon->i18n('template_manager_save_values');
 $buttons .= '</button>';
+$buttons .= '<span class="tm-dirty" data-tm-dirty hidden><i class="rex-icon fa-pencil" aria-hidden="true"></i> <span data-tm-dirty-text></span></span>';
 
 // Formular mit Fragment rendern
 $fragment = new rex_fragment();
@@ -159,7 +165,7 @@ $fragment->setVar('buttons', $buttons, false);
 $formContent = $fragment->parse('core/page/section.php');
 
 echo '
-<form method="post">
+<form method="post" class="tm-config-form" data-tm-form data-tm-dirty-one="' . rex_escape($addon->i18n('template_manager_unsaved_one')) . '" data-tm-dirty-many="' . rex_escape($addon->i18n('template_manager_unsaved_many')) . '">
     <input type="hidden" name="save" value="1">
     ' . $formContent . '
 </form>

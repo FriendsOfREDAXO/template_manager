@@ -12,49 +12,39 @@ use rex_addon;
 abstract class AbstractFieldRenderer implements FieldRendererInterface
 {
     /**
-     * Erstellt den öffnenden <div class="form-group"> Tag mit Label
-     * 
+     * Erstellt den öffnenden <div class="form-group"> Tag mit Label und Hilfetext
+     *
      * @param array $setting Setting-Array
+     * @param bool $withDescription Beschreibung als Hilfetext unter dem Label zeigen (Checkbox nutzt sie als Beschriftung)
      * @return string HTML
      */
-    protected function renderFormGroupStart(array $setting): string
+    protected function renderFormGroupStart(array $setting, bool $withDescription = true): string
     {
         $html = '<div class="form-group">';
-        $html .= '<label class="control-label">';
-        $html .= \rex_escape($setting['label']);
-        
-        if (!empty($setting['description'])) {
-            $html .= ' <small class="text-muted">(' . \rex_escape($setting['description']) . ')</small>';
+        $html .= '<label class="control-label">' . \rex_escape($setting['label']) . '</label>';
+
+        if ($withDescription && !empty($setting['description'])) {
+            $html .= '<p class="help-block tm-help">' . \rex_escape($setting['description']) . '</p>';
         }
-        
-        $html .= '</label>';
-        
+
         return $html;
     }
-    
+
     /**
-     * Erstellt den schließenden </div> Tag und optional einen Default-Hinweis
-     * 
+     * Erstellt den schließenden </div> Tag.
+     *
+     * Der Standardwert steht nicht mehr unter jedem Feld – die Einstellungsseiten zeigen ihn zusammen mit
+     * „Standard wiederherstellen“, sobald der Wert abweicht (FieldRendererManager::renderResetControl()).
+     *
      * @param array $setting Setting-Array
-     * @param bool $showDefault Ob Default-Wert angezeigt werden soll
+     * @param bool $showDefault ohne Wirkung, nur noch für die Kompatibilität eigener Renderer
      * @return string HTML
      */
     protected function renderFormGroupEnd(array $setting, bool $showDefault = true): string
     {
-        $html = '';
-        
-        if ($showDefault && !empty($setting['default'])) {
-            $addon = \rex_addon::get('template_manager');
-            $html .= '<p class="help-block">';
-            $html .= $addon->i18n('template_manager_default_value') . ': ' . \rex_escape($setting['default']);
-            $html .= '</p>';
-        }
-        
-        $html .= '</div>';
-        
-        return $html;
+        return '</div>';
     }
-    
+
     /**
      * Erstellt ein <script> Tag mit nonce
      * 
