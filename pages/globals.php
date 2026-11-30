@@ -1,6 +1,7 @@
 <?php
 
 use FriendsOfRedaxo\TemplateManager\FieldRendererManager;
+use FriendsOfRedaxo\TemplateManager\SaveGuard;
 use FriendsOfRedaxo\TemplateManager\TemplateManager;
 use FriendsOfRedaxo\TemplateManager\TemplateParser;
 
@@ -11,13 +12,35 @@ $manager = new TemplateManager();
 if (rex_post('save', 'bool')) {
     $allSettings = rex_post('settings', 'array', []);
 
+    // Werte, die inzwischen an anderer Stelle geändert wurden, nicht überschreiben
+    $base = SaveGuard::fromRequest('tm_base');
+    $untouched = SaveGuard::fromRequest('tm_untouched');
+    $current = [];
+    foreach (array_keys($allSettings) as $clangId) {
+        $current[$clangId] = $manager->getGlobalConfig((int) $clangId);
+    }
+    $labels = TemplateParser::parseSettings($addon->getConfig('global_settings_definition', ''))['settings'] ?? [];
+    $kept = [];
+    $overwritten = [];
+
     foreach ($allSettings as $clangId => $settings) {
         if (!empty($settings)) {
-            $manager->saveGlobalSettings((int) $clangId, $settings);
+            $result = SaveGuard::filter((int) $clangId, $settings, $current[$clangId], $base, $untouched);
+            $suffix = count(rex_clang::getAll()) > 1 ? ' (' . (rex_clang::get((int) $clangId)?->getName() ?? $clangId) . ')' : '';
+            foreach ($result['kept'] as $key) {
+                $kept[] = ($labels[$key]['label'] ?? $key) . $suffix;
+            }
+            foreach ($result['overwritten'] as $key => $old) {
+                $overwritten[($labels[$key]['label'] ?? $key) . $suffix] = $old;
+            }
+            $manager->saveGlobalSettings((int) $clangId, $result['values']);
         }
     }
 
     echo rex_view::success($addon->i18n('template_manager_values_saved'));
+    foreach (SaveGuard::messages($kept, $overwritten) as $message) {
+        echo rex_view::warning(rex_escape($message));
+    }
 }
 
 // Aktuelle Definition laden
@@ -38,6 +61,7 @@ $panel .= '<div class="tab-content">';
 $user = rex::getUser();
 $isAdmin = $user && $user->isAdmin();
 
+$guard = new SaveGuard();
 foreach ($clangs as $clang) {
     $active = $clang->getId() === rex_clang::getStartId() ? 'active in' : '';
     $panel .= '<div role="tabpanel" class="tab-pane fade ' . $active . '" id="global-lang-' . $clang->getId() . '">';
@@ -111,6 +135,7 @@ foreach ($clangs as $clang) {
             foreach ($group['fields'] as $fieldKey) {
                 if (isset($parsed['settings'][$fieldKey])) {
                     $setting = $parsed['settings'][$fieldKey];
+                    $guard->add($clang->getId(), (string) $setting['key'], (string) ($savedValues[$setting['key']] ?? $setting['default']));
                     $panel .= FieldRendererManager::renderFieldBlock($setting, (string) ($savedValues[$setting['key']] ?? $setting['default']), $clang->getId());
                 }
             }
@@ -127,6 +152,7 @@ foreach ($clangs as $clang) {
         // Keine Gruppen: Felder direkt
         $panel .= '<div class="tm-fields">';
         foreach ($parsed['settings'] as $setting) {
+            $guard->add($clang->getId(), (string) $setting['key'], (string) ($savedValues[$setting['key']] ?? $setting['default']));
             $panel .= FieldRendererManager::renderFieldBlock($setting, (string) ($savedValues[$setting['key']] ?? $setting['default']), $clang->getId());
         }
         $panel .= '</div>';
@@ -167,6 +193,7 @@ $formContent = $fragment->parse('core/page/section.php');
 echo '
 <form method="post" class="tm-config-form" data-tm-form data-tm-dirty-one="' . rex_escape($addon->i18n('template_manager_unsaved_one')) . '" data-tm-dirty-many="' . rex_escape($addon->i18n('template_manager_unsaved_many')) . '">
     <input type="hidden" name="save" value="1">
+    ' . $guard->render() . '
     ' . $formContent . '
 </form>
 
