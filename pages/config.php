@@ -1,6 +1,7 @@
 <?php
 
 use FriendsOfRedaxo\TemplateManager\FieldRendererManager;
+use FriendsOfRedaxo\TemplateManager\SaveGuard;
 use FriendsOfRedaxo\TemplateManager\TemplateManager;
 use FriendsOfRedaxo\TemplateManager\TemplateParser;
 
@@ -73,14 +74,36 @@ if (rex_post('save', 'bool')) {
 
     $manager = new TemplateManager();
 
+    // Stand aller Sprachen vor dem Speichern: Werte, die inzwischen an anderer Stelle geändert wurden, nicht überschreiben
+    $base = SaveGuard::fromRequest('tm_base');
+    $untouched = SaveGuard::fromRequest('tm_untouched');
+    $current = [];
+    foreach (array_keys($allSettings) as $clangId) {
+        $current[$clangId] = $manager->getTemplateConfigForDomain($templateId, $domainId, (int) $clangId);
+    }
+    $labels = TemplateParser::getTemplateSettings($templateId)['settings'] ?? [];
+    $kept = [];
+    $overwritten = [];
+
     // Für jede Sprache speichern
     foreach ($allSettings as $clangId => $settings) {
         if (!empty($settings)) {
-            $manager->saveSettings($templateId, $domainId, (int) $clangId, $settings);
+            $result = SaveGuard::filter((int) $clangId, $settings, $current[$clangId], $base, $untouched);
+            $suffix = count($clangs) > 1 ? ' (' . (rex_clang::get((int) $clangId)?->getName() ?? $clangId) . ')' : '';
+            foreach ($result['kept'] as $key) {
+                $kept[] = ($labels[$key]['label'] ?? $key) . $suffix;
+            }
+            foreach ($result['overwritten'] as $key => $old) {
+                $overwritten[($labels[$key]['label'] ?? $key) . $suffix] = $old;
+            }
+            $manager->saveSettings($templateId, $domainId, (int) $clangId, $result['values']);
         }
     }
 
     echo rex_view::success($addon->i18n('template_manager_saved'));
+    foreach (SaveGuard::messages($kept, $overwritten) as $message) {
+        echo rex_view::warning(rex_escape($message));
+    }
 }
 
 // Aktuelle Domain-Info ermitteln (wird für Copy-Button und Panel benötigt)
@@ -213,6 +236,7 @@ $panel = '';
 // Sprach-Tabs Content
 $panel .= '<div class="tab-content">';
 
+$guard = new SaveGuard();
 foreach ($clangs as $clang) {
     $active = $clang->getId() === rex_clang::getStartId() ? 'active in' : '';
     $panel .= '<div role="tabpanel" class="tab-pane fade ' . $active . '" id="lang-' . $clang->getId() . '">';
@@ -338,6 +362,7 @@ foreach ($clangs as $clang) {
                     // Suchtext: Bezeichnung, Schlüssel und Beschreibung
                     $searchText = mb_strtolower(trim(($setting['label'] ?? '') . ' ' . $setting['key'] . ' ' . ($setting['description'] ?? '')));
                     $fieldAnchor = 'tm-field-' . $setting['key'] . ($clang->getId() !== rex_clang::getStartId() ? '-' . $clang->getId() : '');
+                    $guard->add($clang->getId(), (string) $setting['key'], (string) ($savedValues[$setting['key']] ?? $setting['default']));
                     $panel .= FieldRendererManager::renderFieldBlock($setting, (string) ($savedValues[$setting['key']] ?? $setting['default']), $clang->getId(), '', ['id' => $fieldAnchor, 'data-tm-field' => $searchText]);
                 }
             }
@@ -355,6 +380,7 @@ foreach ($clangs as $clang) {
         // Keine Gruppen: Alte Darstellung ohne Akkordeons
         $panel .= '<div class="tm-fields">';
         foreach ($templateData['settings'] as $setting) {
+            $guard->add($clang->getId(), (string) $setting['key'], (string) ($savedValues[$setting['key']] ?? $setting['default']));
             $panel .= FieldRendererManager::renderFieldBlock($setting, (string) ($savedValues[$setting['key']] ?? $setting['default']), $clang->getId());
         }
         $panel .= '</div>';
@@ -397,6 +423,7 @@ $formContent = '
 <form method="post" class="tm-config-form" data-tm-form data-tm-dirty-one="' . rex_escape($addon->i18n('template_manager_unsaved_one')) . '" data-tm-dirty-many="' . rex_escape($addon->i18n('template_manager_unsaved_many')) . '">
     <input type="hidden" name="template_id" value="' . $selectedTemplateId . '">
     <input type="hidden" name="domain_id" value="' . $selectedDomainId . '">
+    ' . $guard->render() . '
     ' . $formContent . '
 </form>
 
