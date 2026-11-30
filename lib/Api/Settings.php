@@ -79,6 +79,7 @@ class Settings extends rex_api_function
             $html .= FieldRendererManager::renderFieldBlock($setting, (string) ($saved[$fieldKey] ?? $setting['default']), $clangId, $fieldKey === $key ? 'tm-field--focus' : '', ['data-tm-key' => $fieldKey]);
         }
 
+        $html .= FieldRendererManager::renderColorReset(array_intersect_key($template['settings'], array_flip($group['fields'])));
         $html = '<div class="tm-fields">' . $html . '</div>';
 
         $domain = rex_yrewrite::getDomainById($domainId);

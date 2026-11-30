@@ -230,7 +230,7 @@ Beides kombiniert:
 | `datetime-local` | Datum + Zeit | `2024-01-15T10:30` |
 | `time` | Uhrzeit | `14:30` |
 | **Farben** |
-| `color` | HTML5 Color Picker | `#005d40` |
+| `color` | Farbwähler mit Hex-Feld, optional mit Vorschlägen (erster Wert = Standard) | `#005d40` oder `#005d40:Grün,#7D192C:Rot` |
 | `colorselect` | Vordefinierte Farben (Selectpicker mit Badges) | `#005d40:Brand-Grün,#7D192C:Brand-Rot` |
 | **Medien** |
 | `media` | Einzelne Mediendatei (natives Widget) | `logo.png` |

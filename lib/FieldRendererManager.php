@@ -147,6 +147,10 @@ class FieldRendererManager
     {
         $type = (string) $setting['type'];
         $default = (string) ($setting['default'] ?? '');
+        if ('color' === $type) {
+            $default = strtolower($default);
+            $value = '' === $value ? $default : strtolower($value);
+        }
         if (!in_array($type, self::RESETTABLE_TYPES, true) || ('' === $default && 'checkbox' !== $type)) {
             return '';
         }
@@ -179,6 +183,23 @@ class FieldRendererManager
             . '<button type="button" class="btn btn-link btn-xs tm-reset__btn"><i class="rex-icon fa-undo" aria-hidden="true"></i> ' . $addon->i18n('template_manager_reset') . '</button>'
             . '<span class="tm-reset__default">' . $addon->i18n('template_manager_default_value') . ': ' . rex_escape($shown) . '</span>'
             . '</div>';
+    }
+
+    /**
+     * „Alle Farben auf Standard“ für Gruppen mit mindestens zwei Farbfeldern. Setzt nur Farben zurück
+     * und speichert nicht; sichtbar, solange eine Farbe abweicht (JS).
+     *
+     * @param array<int|string, array<string, mixed>> $settings
+     */
+    public static function renderColorReset(array $settings): string
+    {
+        $colors = array_filter($settings, static fn (array $s): bool => in_array($s['type'] ?? '', ['color', 'colorselect'], true) && '' !== (string) ($s['default'] ?? ''));
+        if (count($colors) < 2) {
+            return '';
+        }
+
+        return '<div class="tm-color-reset" data-tm-color-reset hidden><button type="button" class="btn btn-default btn-sm">'
+            . '<i class="rex-icon fa-undo" aria-hidden="true"></i> ' . rex_addon::get('template_manager')->i18n('template_manager_reset_colors') . '</button></div>';
     }
 
     /**

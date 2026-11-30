@@ -114,6 +114,7 @@ template_manager_group_empty = {0} leer
 
 # Bedienung der Einstellungsseiten
 template_manager_reset = Standard wiederherstellen
+template_manager_reset_colors = Alle Farben auf Standard zurücksetzen
 template_manager_reset_on = an
 template_manager_reset_off = aus
 template_manager_unsaved_one = 1 ungespeicherte Änderung
