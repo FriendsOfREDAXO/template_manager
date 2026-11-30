@@ -1,6 +1,30 @@
 # Template Manager
 
-Ein REDAXO-Addon zur Verwaltung von domain- und sprachspezifischen Template-Einstellungen über DocBlock-Konfiguration.
+**Einstellungen für die ganze Website: im Template definiert, von der Redaktion gepflegt.**
+
+![Template Manager für REDAXO](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/hero.png)
+
+Kontaktdaten, Öffnungszeiten, Farben, Social Media, Footer-Texte: Was auf jeder Seite gebraucht wird, beschreibt die
+Entwicklung in wenigen Zeilen im DocBlock des Templates. Daraus entsteht ein übersichtliches Formular, das die Redaktion
+je Domain und Sprache ausfüllt. Im Frontend genügt `TemplateManager::get('tm_…')`.
+
+## So sieht es aus
+
+**Einstellungsseite:** Gruppen, Suche und eine Speicherleiste, die ungespeicherte Änderungen zählt.
+
+![Einstellungsseite mit Gruppen](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/einstellungen.png)
+
+**Farben:** Vorschläge, freier Farbwähler oder Hex-Wert. Jedes Feld lässt sich auf den Standard zurücksetzen.
+
+![Farbfelder mit Vorschlägen und Standard wiederherstellen](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/farben.png)
+
+**Öffnungszeiten:** reguläre Zeiten, Feiertage und Betriebsferien, mit Vorschau für jede Woche.
+
+![Öffnungszeiten: Wochenvorschau mit Sonderzeiten](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/vorschau.png)
+
+**Im Fenster bearbeiten:** direkt aus Modul-Eingaben oder Dashboards, ohne Seitenwechsel.
+
+![Einstellungen im Fenster bearbeiten](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/fenster.png)
 
 ## Features
 
@@ -9,7 +33,8 @@ Ein REDAXO-Addon zur Verwaltung von domain- und sprachspezifischen Template-Eins
 - 🌐 **Mehrsprachigkeit** - Separate Einstellungen für jede Sprache mit Fallback
 - 🎨 **20+ Feldtypen** - text, textarea, cke5, number, email, tel, date, time, color, colorselect, media, medialist, select, checkbox, link, linklist u.v.m.
 - 🔧 **Native REDAXO Widgets** - Volle Integration von Linkmap, Medienpicker und Bootstrap Selectpicker
-- 🎨 **Visuelle Farbauswahl** - Colorselect mit farbigen Badges
+- 🎨 **Farben** - freier Farbwähler mit Vorschlägen (`color`) oder feste Auswahl (`colorselect`)
+- ↩️ **Standard wiederherstellen** - je Feld, in Farbgruppen auch für alle Farben auf einmal
 - 🏢 **Globale Variablen** - Mandantenübergreifende Einstellungen (SSO, Firmeninfos, API-Keys)
 - 💬 **Notice-Felder** - Hinweise, Warnungen und Informationen direkt im Einstellungsformular
 - 🔄 **Domain-Einstellungen kopieren** - Settings einer Domain auf andere Domains übertragen
@@ -400,6 +425,16 @@ Format: `wert:Label,wert2:Label2` oder einfach `wert1,wert2,wert3`
 
 **Hinweis:** `colorselect` zeigt farbige Badges im Bootstrap Selectpicker an - ideal für vordefinierte Farbpaletten!
 
+### Farben mit Vorschlägen
+
+```
+tm_accent: color|Akzentfarbe|#2b7bb9:Nordsee,#1f8a70:Moos,#c0392b:Ziegel|Links, Buttons und Markierungen
+```
+
+Der erste Wert ist der Standard, die übrigen erscheinen als anklickbare Farbfelder neben dem freien Farbwähler. Hex-Werte
+lassen sich eintippen oder einfügen. Hat eine Gruppe mindestens zwei Farbfelder, gibt es „Alle Farben auf Standard zurücksetzen“
+(gespeichert wird erst mit *Speichern*). Ein einzelner Wert (`#2b7bb9`) ist wie bisher nur der Standard ohne Vorschläge.
+
 ### CKE5 WYSIWYG Editor
 
 Der Feldtyp `cke5` bietet einen vollwertigen WYSIWYG-Editor:
@@ -635,6 +670,12 @@ Der Feldtyp `opening_hours` bietet eine professionelle Verwaltung von Öffnungsz
 ```
 tm_opening_hours: opening_hours|Öffnungszeiten||Geschäftszeiten inkl. Feiertage
 ```
+
+![Reguläre Öffnungszeiten](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/oeffnungszeiten.png)
+
+Sonderzeiten stehen chronologisch; vergangene einmalige Einträge sind ausgegraut und lassen sich gesammelt entfernen:
+
+![Sonderzeiten, Feiertage und Zeiträume](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/sonderzeiten.png)
 
 **Backend-Features:**
 - ✅ **Reguläre Zeiten** pro Wochentag (Mo-So)
@@ -938,9 +979,6 @@ $helper->setTranslations('fr', [
 
 ## Frontend-Nutzung
 
-
-## Frontend-Nutzung
-
 ### TemplateManager Class
 
 Die Settings werden über statische Methoden der `TemplateManager` Klasse abgerufen:
@@ -1058,7 +1096,13 @@ $allSettings = TemplateManager::getAll();
 - **Suche:** Über den Gruppen steht ein Suchfeld. Es durchsucht Bezeichnung, Schlüssel und Beschreibung aller Felder, klappt passende Gruppen auf und blendet den Rest aus (Esc leert die Suche).
 - **Status je Gruppe:** In der Kopfzeile jeder Gruppe steht, wie viele Felder sie hat und wie viele davon leer sind.
 - **Alle aufklappen / zuklappen**, mehrere Gruppen gleichzeitig offen; die offenen Gruppen bleiben nach dem Speichern offen.
-- Die Leiste mit *Einstellungen speichern* bleibt beim Scrollen unten sichtbar.
+- Die Leiste mit *Einstellungen speichern* bleibt beim Scrollen unten sichtbar und zählt ungespeicherte Änderungen.
+
+![Suche über alle Einstellungen](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/suche.png)
+
+Auch im dunklen Backend-Theme:
+
+![Einstellungsseite im dunklen Theme](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/dunkel.png)
 
 ### Direkt zu einer Einstellung verlinken
 
@@ -1081,6 +1125,10 @@ echo TemplateManager::getSettingsLink('tm_hotel_phone', 'Telefon ändern', $doma
 // Optionen: eigenes Icon/Klasse, Titel, Seite nach dem Speichern neu laden
 echo TemplateManager::getSettingsLink('tm_checkin', 'Check-in', $domainId, null, ['reload' => true, 'icon' => '', 'title' => 'Anreise']);
 ```
+
+So können Links in einer Modul-Eingabe aussehen; ein Klick öffnet die Einstellung im Fenster:
+
+![Modul-Eingabe mit Links zu den Einstellungen](https://raw.githubusercontent.com/FriendsOfREDAXO/template_manager/assets/screenshots/modul.png)
 
 #### Beispiele aus der Praxis
 
@@ -1336,6 +1384,13 @@ MIT License
 ## Changelog
 
 Ausführlich in [CHANGELOG.md](CHANGELOG.md).
+
+### Version 1.11.1 (30.11.2026)
+- README mit Intro-Bild und Screenshots
+
+### Version 1.11.0 (30.11.2026)
+- Farbfeld mit Vorschlägen und Hex-Eingabe, „Alle Farben auf Standard zurücksetzen“
+- Behoben: Hex-Text folgte dem Farbwähler nicht; ohne gespeicherten Wert wurde Schwarz gespeichert
 
 ### Version 1.10.0 (29.11.2026)
 - Öffnungszeiten-Feld: Vorschau zeigt eine frei wählbare Woche mit allen Sonderzeiten und den Status zum gewählten Tag; kommende Sonderzeiten chronologisch
