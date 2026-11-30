@@ -2,6 +2,17 @@
 
 Alle wichtigen Änderungen am Template Manager werden in dieser Datei dokumentiert.
 
+## [1.11.0] - 2026-11-30
+
+### Added
+- 🎨 `color`: **Farbvorschläge** als anklickbare Farbfelder neben dem freien Farbwähler (`#ff7800:Orange,#2b7bb9:Blau` – der erste Wert ist der Standard)
+- `color`: Hex-Wert lässt sich eintippen oder einfügen
+- ↩️ **„Alle Farben auf Standard zurücksetzen“** in Gruppen mit mindestens zwei Farbfeldern (setzt nur Farben, gespeichert wird erst mit „Speichern“)
+
+### Fixed
+- `color`: Der Hex-Text folgte dem Farbwähler nicht (JavaScript-Fehler durch den Feldnamen)
+- `color`: Ohne gespeicherten Wert wurde Schwarz gespeichert, auch wenn ein Standard hinterlegt ist
+
 ## [1.10.0] - 2026-11-29
 
 Erweiterungen aus dem Praxiseinsatz (Galerie mit zwei Standorten, Betriebsferien, Hinweise auf der Startseite).

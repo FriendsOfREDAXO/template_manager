@@ -33,18 +33,7 @@ class InputFieldRenderer extends AbstractFieldRenderer
         }
         
         if ($inputType === 'color') {
-            // Color Picker mit Text-Anzeige
-            $html .= '<div class="input-group">';
-            $html .= '<input type="color" class="form-control" name="' . $name . '" value="' . \rex_escape($value) . '" style="max-width: 80px;">';
-            $html .= '<input type="text" class="form-control" value="' . \rex_escape($value) . '" readonly style="font-family: monospace;">';
-            $html .= '</div>';
-            $html .= $this->renderScript('
-                jQuery(function($) {
-                    $("input[name=" + ' . json_encode($name) . ' + "]").on("change", function() {
-                        $(this).next("input").val($(this).val());
-                    });
-                });
-            ');
+            $html .= $this->renderColor($setting, $value, $name);
         } else {
             $html .= '<input type="' . $inputType . '" class="form-control" name="' . $name . '" value="' . \rex_escape($value) . '"' . $extraAttrs . '>';
         }
@@ -52,5 +41,34 @@ class InputFieldRenderer extends AbstractFieldRenderer
         $html .= $this->renderFormGroupEnd($setting);
         
         return $html;
+    }
+
+    /**
+     * Farbwähler mit Hex-Feld und Vorschlägen als Farbfelder (Verhalten: assets/template_manager.js).
+     * Ein leeres Farbfeld sendet der Browser als Schwarz – ohne gültigen Wert daher den Standard zeigen.
+     */
+    private function renderColor(array $setting, string $value, string $name): string
+    {
+        $isHex = static fn (string $v): bool => 1 === preg_match('/^#[0-9a-f]{6}$/i', $v);
+        $default = (string) ($setting['default'] ?? '');
+        if (!$isHex($value)) {
+            $value = $isHex($default) ? $default : '#000000';
+        }
+        $value = strtolower($value);
+        $label = \rex_escape($setting['label']);
+
+        $html = '<div class="tm-color">';
+        $html .= '<input type="color" class="form-control tm-color__input" name="' . $name . '" value="' . $value . '" aria-label="' . $label . '">';
+        $html .= '<input type="text" class="form-control tm-color__hex" value="' . $value . '" maxlength="7" spellcheck="false" autocomplete="off" aria-label="' . $label . ' (Hex)">';
+        foreach ((array) ($setting['options'] ?? []) as $hex => $presetLabel) {
+            $hex = (string) $hex;
+            if (!$isHex($hex)) {
+                continue;
+            }
+            $presetLabel = \rex_escape((string) $presetLabel);
+            $html .= '<button type="button" class="tm-color__preset" data-tm-color="' . strtolower($hex) . '" style="background:' . $hex . '" title="' . $presetLabel . '" aria-label="' . $presetLabel . '"></button>';
+        }
+
+        return $html . '</div>';
     }
 }

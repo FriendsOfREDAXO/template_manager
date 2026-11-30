@@ -71,13 +71,19 @@ class TemplateParser
                     $defaultValue = trim($match[4]);
                     $description = trim($match[5]);
 
+                    $options = self::parseOptions($type, $defaultValue);
+                    if ('color' === $type && null !== $options) {
+                        // Farbe mit Vorschlägen: Standard ist der erste Vorschlag
+                        $defaultValue = (string) array_key_first($options);
+                    }
+
                     $setting = [
                         'key' => $key,
                         'type' => $type,
                         'label' => $label,
                         'default' => $defaultValue,
                         'description' => $description,
-                        'options' => self::parseOptions($type, $defaultValue),
+                        'options' => $options,
                         'group' => $currentGroup,
                     ];
 
@@ -112,7 +118,9 @@ class TemplateParser
             return ['_sql_query' => $defaultValue];
         }
 
-        if ('select' !== $type && 'colorselect' !== $type) {
+        // color: Farbvorschläge sind möglich („#ff7800:Orange,#2b7bb9:Blau“), ein einzelner Wert ist nur der Standard
+        $isColorPresets = 'color' === $type && (str_contains($defaultValue, ',') || str_contains($defaultValue, ':'));
+        if ('select' !== $type && 'colorselect' !== $type && !$isColorPresets) {
             return null;
         }
 

@@ -342,6 +342,7 @@ foreach ($clangs as $clang) {
                 }
             }
 
+            $panel .= FieldRendererManager::renderColorReset(array_intersect_key($templateData['settings'], array_flip($group['fields'])));
             $panel .= '</div></div>'; // tm-fields, panel-body
             $panel .= '</div>'; // collapse
             $panel .= '</div>'; // panel

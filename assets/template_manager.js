@@ -186,7 +186,60 @@
         if ($reset.length && $input.length) {
             $reset.prop('hidden', currentValue($input) === String($reset.attr('data-tm-reset')));
         }
+        syncColor($field);
+        syncColorReset($field.parent());
     }
+
+    // Farbfeld: Hex-Text und gewählter Vorschlag folgen dem Farbwähler
+    function syncColor($field) {
+        var $color = $field.find('.tm-color');
+        if (!$color.length) { return; }
+        var value = String($color.find('.tm-color__input').val()).toLowerCase();
+        var $hex = $color.find('.tm-color__hex');
+        if ($hex[0] !== document.activeElement) { $hex.val(value); }
+        $color.find('.tm-color__preset').each(function () {
+            var on = this.getAttribute('data-tm-color') === value;
+            this.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+
+    // „Alle Farben auf Standard“: nur zeigen, solange eine Farbe der Gruppe abweicht
+    function colorFields($fields) {
+        return $fields.children('.tm-field').filter(function () {
+            return $(this).find('.tm-color').length || $(this).find('.tm-reset').attr('data-tm-reset') && /^#[0-9a-f]{3,8}$/i.test($(this).find('.tm-reset').attr('data-tm-reset'));
+        });
+    }
+
+    function syncColorReset($fields) {
+        $fields.children('[data-tm-color-reset]').prop('hidden', !colorFields($fields).children('.tm-reset').not('[hidden]').length);
+    }
+
+    function setColor($color, value) {
+        $color.find('.tm-color__input').val(value).trigger('input').trigger('change');
+    }
+
+    $(document).on('click', '.tm-color__preset', function () {
+        setColor($(this).closest('.tm-color'), this.getAttribute('data-tm-color'));
+    });
+
+    $(document).on('input', '.tm-color__hex', function () {
+        var v = this.value.trim().replace(/^#?/, '#');
+        if (/^#[0-9a-f]{6}$/i.test(v)) { setColor($(this).closest('.tm-color'), v.toLowerCase()); }
+    });
+
+    $(document).on('change blur', '.tm-color__hex', function () {
+        var v = this.value.trim().replace(/^#?/, '#');
+        if (/^#[0-9a-f]{3}$/i.test(v)) { v = v.replace(/[0-9a-f]/gi, '$&$&'); setColor($(this).closest('.tm-color'), v.toLowerCase()); }
+        // Ungültige Eingabe: zurück auf die gewählte Farbe
+        this.value = String($(this).siblings('.tm-color__input').val()).toLowerCase();
+    });
+
+    $(document).on('click', '[data-tm-color-reset] button', function () {
+        var $fields = $(this).closest('.tm-fields');
+        colorFields($fields).children('.tm-reset').not('[hidden]').find('.tm-reset__btn').each(function () { $(this).trigger('click'); });
+        syncColorReset($fields);
+        $fields.find('.tm-color__input').first().trigger('focus');
+    });
 
     $(document).on('click', '.tm-reset__btn', function () {
         var $field = $(this).closest('.tm-field');
@@ -256,6 +309,7 @@
     }
 
     $(document).on('rex:ready', function () {
+        $('.tm-field').has('.tm-color').each(function () { syncReset($(this)); });
         $('form[data-tm-form]').each(function () { initForm(this); });
     });
     $(function () {

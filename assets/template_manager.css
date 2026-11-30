@@ -224,3 +224,19 @@ body.rex-theme-dark {
 
 /* Im Fenster: Raster an die Fensterbreite anpassen */
 #tm-settings-overlay .tm-fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+
+/* Farbfeld: Farbwähler, Hex-Wert, Vorschläge */
+.tm-color { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tm-color .tm-color__input { flex: none; width: 52px; height: 34px; padding: 3px; cursor: pointer; }
+.tm-color .tm-color__hex { flex: none; width: 92px; font-family: Menlo, Consolas, monospace; }
+.tm-color__preset {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid rgba(128, 128, 128, .55);
+    border-radius: 50%;
+    cursor: pointer;
+}
+.tm-color__preset:hover, .tm-color__preset:focus-visible, .tm-color__preset[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 2px; }
+.tm-fields > .tm-color-reset { grid-column: 1 / -1; margin-bottom: 14px; }
+.tm-color-reset[hidden] { display: none; }
