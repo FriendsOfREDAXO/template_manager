@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen am Template Manager werden in dieser Datei dokumentiert.
 
+## [1.11.1] - 2026-11-30
+
+### Changed
+- 📖 README mit Intro-Bild, Screenshots und Abschnitt „Farben mit Vorschlägen“ (keine Änderungen am Code)
+
 ## [1.11.0] - 2026-11-30
 
 ### Added

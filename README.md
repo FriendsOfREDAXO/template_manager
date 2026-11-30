@@ -1385,6 +1385,9 @@ MIT License
 
 Ausführlich in [CHANGELOG.md](CHANGELOG.md).
 
+### Version 1.11.1 (30.11.2026)
+- README mit Intro-Bild und Screenshots
+
 ### Version 1.11.0 (30.11.2026)
 - Farbfeld mit Vorschlägen und Hex-Eingabe, „Alle Farben auf Standard zurücksetzen“
 - Behoben: Hex-Text folgte dem Farbwähler nicht; ohne gespeicherten Wert wurde Schwarz gespeichert
