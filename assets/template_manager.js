@@ -123,6 +123,11 @@
             dataType: 'json'
         }).done(function (res) {
             current.saved = true;
+            if (res.warning) {
+                // Hinweis stehen lassen; der angezeigte Stand ist überholt, daher nicht erneut speichern
+                status((res.message || 'Gespeichert') + '. ' + res.warning, 'success');
+                return;
+            }
             status(res.message || 'Gespeichert', 'success');
             setTimeout(close, 700);
         }).fail(function (xhr) {
@@ -298,7 +303,20 @@
             setInterval(check, 1500);
         }, 400);
 
-        $form.on('submit', function () { submitting = true; });
+        $form.on('submit', function () {
+            submitting = true;
+            // Nicht bearbeitete Felder melden: Der Server behält dann neuere Werte aus anderen Tabs
+            check();
+            var untouched = [];
+            $form.find('.tm-field').each(function () {
+                var $field = $(this);
+                if ($field.data('tmInitial') === undefined || $field.hasClass('tm-field--dirty')) { return; }
+                var m = /^settings\[(\d+)\]\[([^\]]+)\]/.exec($field.find(':input[name^="settings["]').first().attr('name') || '');
+                if (m) { untouched.push(m[1] + '.' + m[2]); }
+            });
+            $form.find('input[name=tm_untouched]').remove();
+            $('<input type="hidden" name="tm_untouched">').val(JSON.stringify(untouched)).appendTo($form);
+        });
         $(window).on('beforeunload', function (e) {
             if (!submitting && count > 0) {
                 e.preventDefault();

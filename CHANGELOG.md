@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen am Template Manager werden in dieser Datei dokumentiert.
 
+## [1.12.1] - 2026-12-01
+
+### Fixed
+- 1.12.0 enthielt versehentlich nicht den Schutz vor veralteten Tabs aus 1.11.2 – er ist wieder da. Bitte 1.12.0 überspringen
+
 ## [1.12.0] - 2026-12-01
 
 ### Added – Öffnungszeiten
@@ -11,6 +16,11 @@ Alle wichtigen Änderungen am Template Manager werden in dieser Datei dokumentie
 ### Fixed
 - Eigene jährliche Einträge (`MM-DD` ohne Feiertag) gingen im Formular beim Speichern verloren
 - Feste Feiertage zeigen „jedes Jahr“ statt „Beweglich“
+
+## [1.11.2] - 2026-11-30
+
+### Fixed
+- 🛡️ **Verlorene Änderungen bei mehreren offenen Tabs oder Personen:** Das Formular überträgt alle Felder; ein veralteter Tab setzte beim Speichern neuere Werte ohne Hinweis zurück. Inzwischen geänderte Werte bleiben jetzt erhalten, wenn das Feld nicht selbst bearbeitet wurde. Wurde dasselbe Feld an beiden Stellen bearbeitet, gilt die letzte Eingabe – mit Hinweis und vorherigem Wert. Gilt für Einstellungen, globale Werte und das Bearbeiten im Fenster
 
 ## [1.11.1] - 2026-11-30
 
