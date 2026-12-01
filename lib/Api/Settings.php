@@ -3,7 +3,6 @@
 namespace FriendsOfRedaxo\TemplateManager\Api;
 
 use FriendsOfRedaxo\TemplateManager\FieldRendererManager;
-use FriendsOfRedaxo\TemplateManager\SaveGuard;
 use FriendsOfRedaxo\TemplateManager\TemplateManager;
 use FriendsOfRedaxo\TemplateManager\TemplateParser;
 use rex;
@@ -72,18 +71,16 @@ class Settings extends rex_api_function
         $manager = new TemplateManager();
         $saved = $manager->getTemplateConfigForDomain($templateId, $domainId, $clangId);
         $html = '';
-        $guard = new SaveGuard();
         foreach ($group['fields'] as $fieldKey) {
             if (!isset($template['settings'][$fieldKey])) {
                 continue;
             }
             $setting = $template['settings'][$fieldKey];
-            $guard->add($clangId, (string) $fieldKey, (string) ($saved[$fieldKey] ?? $setting['default']));
             $html .= FieldRendererManager::renderFieldBlock($setting, (string) ($saved[$fieldKey] ?? $setting['default']), $clangId, $fieldKey === $key ? 'tm-field--focus' : '', ['data-tm-key' => $fieldKey]);
         }
 
         $html .= FieldRendererManager::renderColorReset(array_intersect_key($template['settings'], array_flip($group['fields'])));
-        $html = $guard->render() . '<div class="tm-fields">' . $html . '</div>';
+        $html = '<div class="tm-fields">' . $html . '</div>';
 
         $domain = rex_yrewrite::getDomainById($domainId);
         rex_response::sendJson([
@@ -105,21 +102,11 @@ class Settings extends rex_api_function
         $posted = rex_post('settings', 'array', []);
         $values = is_array($posted[$clangId] ?? null) ? $posted[$clangId] : [];
         $values = array_intersect_key($values, array_flip($allowed));
-        $warnings = [];
         if ([] !== $values) {
-            $manager = new TemplateManager();
-            $labels = TemplateParser::getTemplateSettings($templateId)['settings'] ?? [];
-            $label = static fn (string $key): string => (string) ($labels[$key]['label'] ?? $key);
-            $result = SaveGuard::filter($clangId, $values, $manager->getTemplateConfigForDomain($templateId, $domainId, $clangId), SaveGuard::fromRequest('tm_base'));
-            $overwritten = [];
-            foreach ($result['overwritten'] as $key => $old) {
-                $overwritten[$label($key)] = $old;
-            }
-            $warnings = SaveGuard::messages(array_map($label, $result['kept']), $overwritten);
-            $manager->saveSettings($templateId, $domainId, $clangId, array_map(static fn ($v): string => is_array($v) ? implode(',', $v) : (string) $v, $result['values']));
+            (new TemplateManager())->saveSettings($templateId, $domainId, $clangId, array_map(static fn ($v): string => is_array($v) ? implode(',', $v) : (string) $v, $values));
             TemplateManager::clearCache();
         }
-        rex_response::sendJson(['success' => true, 'message' => rex_i18n::msg('template_manager_saved'), 'warning' => implode(' ', $warnings)]);
+        rex_response::sendJson(['success' => true, 'message' => rex_i18n::msg('template_manager_saved')]);
         exit;
     }
 

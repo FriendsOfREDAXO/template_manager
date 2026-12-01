@@ -2,10 +2,15 @@
 
 Alle wichtigen Änderungen am Template Manager werden in dieser Datei dokumentiert.
 
-## [1.11.2] - 2026-11-30
+## [1.12.0] - 2026-12-01
+
+### Added – Öffnungszeiten
+- 🔁 **Sonderzeiten „jedes Jahr“**: einzelne Tage und Zeiträume, auch über Silvester (27.12. – 05.01.). Gespeichert als `MM-DD`, bei Zeiträumen mit `date_end` als `MM-DD`; das Formular zeigt das nächste Vorkommen
+- `OpeningHoursHelper` rechnet jährliche Zeiträume in Status, Woche, nächster Öffnung, kommenden Sonderzeiten und schema.org ein; Vorschau im Formular ebenso
 
 ### Fixed
-- 🛡️ **Verlorene Änderungen bei mehreren offenen Tabs oder Personen:** Das Formular überträgt alle Felder; ein veralteter Tab setzte beim Speichern neuere Werte ohne Hinweis zurück. Inzwischen geänderte Werte bleiben jetzt erhalten, wenn das Feld nicht selbst bearbeitet wurde. Wurde dasselbe Feld an beiden Stellen bearbeitet, gilt die letzte Eingabe – mit Hinweis und vorherigem Wert. Gilt für Einstellungen, globale Werte und das Bearbeiten im Fenster
+- Eigene jährliche Einträge (`MM-DD` ohne Feiertag) gingen im Formular beim Speichern verloren
+- Feste Feiertage zeigen „jedes Jahr“ statt „Beweglich“
 
 ## [1.11.1] - 2026-11-30
 

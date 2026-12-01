@@ -119,6 +119,4 @@ template_manager_reset_on = an
 template_manager_reset_off = aus
 template_manager_unsaved_one = 1 ungespeicherte Änderung
 template_manager_unsaved_many = {0} ungespeicherte Änderungen
-template_manager_guard_kept = Inzwischen an anderer Stelle geändert und deshalb beibehalten: {0}.
-template_manager_guard_overwritten = „{0}“ wurde inzwischen auch an anderer Stelle geändert. Gespeichert ist jetzt Ihre Eingabe, vorher stand dort: {1}
 template_manager_domain_default = Standard-Domain (alle übrigen Adressen)
