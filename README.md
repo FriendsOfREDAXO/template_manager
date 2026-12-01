@@ -685,6 +685,7 @@ Sonderzeiten stehen chronologisch; vergangene einmalige Einträge sind ausgegrau
 - ✅ **Kopier-Funktion**: Zeiten auf andere Tage/Gruppen übertragen
 - ✅ **Sonderzeiten/Feiertage** mit 15 vordefinierten deutschen Feiertagen
 - ✅ **Zeiträume**: ein Eintrag „von – bis“ statt vieler Einzeltage, z. B. Betriebsferien vom 01.12. bis 20.12. (ein einzelner Tag hat Vorrang vor einem Zeitraum)
+- ✅ **Jedes Jahr**: einzelne Tage und Zeiträume wiederholen, auch über Silvester (27.12. – 05.01.)
 - ✅ **Bewegliche Feiertage**: Ostern, Pfingsten, Christi Himmelfahrt etc.
 - ✅ **Live-Vorschau** mit Tabelle und "heute"-Markierung
 - ✅ **3 Tabs**: Reguläre Zeiten | Sonderzeiten | Vorschau
@@ -1384,6 +1385,9 @@ MIT License
 ## Changelog
 
 Ausführlich in [CHANGELOG.md](CHANGELOG.md).
+
+### Version 1.12.0 (01.12.2026)
+- Sonderzeiten „jedes Jahr“: einzelne Tage und Zeiträume, auch über Silvester
 
 ### Version 1.11.1 (30.11.2026)
 - README mit Intro-Bild und Screenshots

@@ -426,6 +426,14 @@ class OpeningHoursHelper
             $actualDate = $this->resolveDate($date);
             // Zeitraum (date bis date_end), sonst einzelner Tag
             $endDate = $this->resolveEndDate($entry, $actualDate);
+            // Jährlicher Zeitraum über Silvester, der im Vorjahr begonnen hat und noch läuft
+            if (null !== $endDate && $this->isYearly($entry)) {
+                $previousStart = $this->resolveDate($date, (int) $this->getNow()->format('Y') - 1);
+                $previousEnd = $this->resolveEndDate($entry, $previousStart);
+                if (null !== $previousEnd && $previousEnd >= $today) {
+                    [$actualDate, $endDate] = [$previousStart, $previousEnd];
+                }
+            }
             $isRange = null !== $endDate && $endDate !== $actualDate;
 
             // Filter: nur zukünftige (laufende Zeiträume bleiben sichtbar)
@@ -670,14 +678,18 @@ class OpeningHoursHelper
             $end = $this->resolveEndDate($entry, $date) ?? $date;
             return ['start' => $date, 'end' => $end, 'is_recurring' => false, 'is_past' => $end < $today];
         }
-        $start = $this->resolveDate($date, $year);
-        if (null === $start) {
-            return null;
+        // Vorjahr mitprüfen: ein jährlicher Zeitraum kann über Silvester laufen (27.12. – 05.01.)
+        foreach ([$year - 1, $year, $year + 1] as $y) {
+            $start = $this->resolveDate($date, $y);
+            if (null === $start) {
+                return null;
+            }
+            $end = $this->resolveEndDate($entry, $start) ?? $start;
+            if ($end >= $today) {
+                return ['start' => $start, 'end' => $end, 'is_recurring' => true, 'is_past' => false];
+            }
         }
-        if ($start < $today) {
-            $start = (string) $this->resolveDate($date, $year + 1);
-        }
-        return ['start' => $start, 'end' => $start, 'is_recurring' => true, 'is_past' => false];
+        return null;
     }
 
     /**
@@ -906,7 +918,14 @@ class OpeningHoursHelper
             $start = $this->resolveDate((string) ($special['date'] ?? ''), $year);
             $end = $this->resolveEndDate($special, $start);
             if (null !== $end && $end !== $start) {
-                if (null === $range && $start <= $date && $date <= $end) {
+                $inRange = $start <= $date && $date <= $end;
+                if (!$inRange && $this->isYearly($special)) {
+                    // über Silvester: Zeitraum, der im Vorjahr begonnen hat
+                    $previousStart = $this->resolveDate((string) $special['date'], $year - 1);
+                    $previousEnd = $this->resolveEndDate($special, $previousStart);
+                    $inRange = null !== $previousEnd && $previousStart <= $date && $date <= $previousEnd;
+                }
+                if (null === $range && $inRange) {
                     $range = $special;
                 }
                 continue;
@@ -938,16 +957,29 @@ class OpeningHoursHelper
     }
     
     /**
-     * Enddatum eines Zeitraums (nur bei festem Startdatum YYYY-MM-DD und gültigem Ende ab Start).
+     * Enddatum eines Zeitraums: einmalig (YYYY-MM-DD, Ende ab Start) oder jährlich (MM-DD, darf über Silvester gehen).
      * @param array<string, mixed> $entry
      */
     private function resolveEndDate(array $entry, ?string $start): ?string
     {
         $end = (string) ($entry['date_end'] ?? '');
+        if (null !== $start && $this->isYearly($entry) && preg_match('/^\d{2}-\d{2}$/', $end)) {
+            $year = (int) substr($start, 0, 4);
+            return ($year . '-' . $end >= $start ? $year : $year + 1) . '-' . $end;
+        }
         if (null === $start || '' === $end || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $end) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($entry['date'] ?? ''))) {
             return null;
         }
         return $end >= $start ? $end : null;
+    }
+
+    /**
+     * Jedes Jahr am selben Datum (MM-DD)?
+     * @param array<string, mixed> $entry
+     */
+    private function isYearly(array $entry): bool
+    {
+        return 1 === preg_match('/^\d{2}-\d{2}$/', (string) ($entry['date'] ?? ''));
     }
 
     /**

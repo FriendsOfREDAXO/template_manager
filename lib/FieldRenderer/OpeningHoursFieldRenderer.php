@@ -185,6 +185,11 @@ class OpeningHoursFieldRenderer extends AbstractFieldRenderer
         foreach ($data['special'] as $index => $entry) {
             $date = $entry['date'] ?? '';
             $name = $entry['name'] ?? '';
+
+            // Zeiträume sind nie vordefinierte Feiertage
+            if ('' !== (string) ($entry['date_end'] ?? '')) {
+                continue;
+            }
             
             // Prüfe anhand des Namens ob es ein bekannter Feiertag ist
             if (isset($holidayNameToDate[$name])) {
@@ -414,6 +419,12 @@ class OpeningHoursFieldRenderer extends AbstractFieldRenderer
         $times = $entry['times'] ?? [];
         $isHoliday = $entry['holiday'] ?? false;
         $dateEnd = $isHoliday ? '' : (string) ($entry['date_end'] ?? '');
+        $yearly = !$isHoliday && 1 === preg_match('/^\d{2}-\d{2}$/', (string) $date);
+        if ($yearly && null !== ($occ = (new OpeningHoursHelper(null))->resolveOccurrence($entry))) {
+            // Datumsfelder zeigen das nächste Vorkommen, gespeichert werden Tag und Monat
+            $dateEnd = $occ['end'] !== $occ['start'] ? $occ['end'] : '';
+            $date = $occ['start'];
+        }
         
         $html = '<div class="oh-special-entry panel panel-default' . ($past ? ' oh-special-entry--past' : '') . '" data-index="' . $index . '"' . ($isHoliday ? ' data-holiday="true"' : '') . '>';
         $html .= '<div class="panel-body" style="display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;">';
@@ -422,10 +433,11 @@ class OpeningHoursFieldRenderer extends AbstractFieldRenderer
         $html .= '<div style="flex: 0 0 140px;">';
         if ($isHoliday) {
             $html .= '<input type="text" class="form-control input-sm oh-special-date oh-readonly-input" value="' . \rex_escape($date) . '" readonly>';
-            $html .= '<small class="text-muted">Beweglich</small>';
+            $html .= '<small class="text-muted">' . (str_starts_with((string) $date, 'easter') ? 'Beweglich' : 'jedes Jahr') . '</small>';
         } else {
             $html .= '<input type="date" class="form-control input-sm oh-special-date" value="' . \rex_escape($date) . '" aria-label="Datum (von)">';
             $html .= '<small class="text-muted">' . ('' !== $dateEnd ? 'von' : 'Datum') . '</small>';
+            $html .= '<label class="oh-yearly"><input type="checkbox" class="oh-special-yearly"' . ($yearly ? ' checked' : '') . '> jedes Jahr</label>';
         }
         $html .= '</div>';
         
@@ -556,6 +568,9 @@ body.rex-theme-dark .opening-hours-container {
     padding: 10px;
     margin-bottom: 15px;
 }
+
+.oh-yearly { display: block; margin: 4px 0 0; font-weight: 400; font-size: 12px; white-space: nowrap; }
+.oh-yearly input { margin: 0 3px 0 0; vertical-align: -1px; }
 
 .oh-holiday-presets-inner {
     background: var(--oh-bg-section);
@@ -747,6 +762,8 @@ body.rex-theme-dark .opening-hours-container {
                 }
                 updateValue();
             }
+
+            if (target.classList.contains("oh-special-yearly")) updateValue();
 
             // Status-Änderung bei Sonderzeit
             if (target.classList.contains("oh-special-status")) {
@@ -1021,8 +1038,8 @@ body.rex-theme-dark .opening-hours-container {
             });
             
             const dateInput = data.holiday
-                ? \'<input type="text" class="form-control input-sm oh-special-date oh-readonly-input" value="\' + data.date + \'" readonly><small class="text-muted">Beweglich</small>\'
-                : \'<input type="date" class="form-control input-sm oh-special-date" value="\' + data.date + \'" aria-label="Datum (von)"><small class="text-muted">\' + (data.range ? "von" : "Datum") + \'</small>\';
+                ? \'<input type="text" class="form-control input-sm oh-special-date oh-readonly-input" value="\' + data.date + \'" readonly><small class="text-muted">\' + (data.date.indexOf("easter") === 0 ? "Beweglich" : "jedes Jahr") + \'</small>\'
+                : \'<input type="date" class="form-control input-sm oh-special-date" value="\' + data.date + \'" aria-label="Datum (von)"><small class="text-muted">\' + (data.range ? "von" : "Datum") + \'</small><label class="oh-yearly"><input type="checkbox" class="oh-special-yearly"> jedes Jahr</label>\';
             const endInput = data.holiday ? "" :
                 \'<div class="oh-special-end-wrap" style="flex: 0 0 140px;"><input type="date" class="form-control input-sm oh-special-date-end" value="\' + (data.date_end || "") + \'" min="\' + data.date + \'" aria-label="bis (optional)"><small class="text-muted">bis (optional)</small></div>\';
 
@@ -1086,17 +1103,16 @@ body.rex-theme-dark .opening-hours-container {
                     });
                 }
                 
+                const dates = specialDates(entry);
                 const item = {
-                    date: entry.querySelector(".oh-special-date").value,
+                    date: dates.date,
                     name: entry.querySelector(".oh-special-name").value,
                     status: status,
                     times: times,
                     holiday: entry.dataset.holiday === "true"
                 };
-                // Zeitraum: nur speichern, wenn das Ende nach dem Start liegt
-                const endInput = entry.querySelector(".oh-special-date-end");
-                if (endInput && endInput.value && endInput.value > item.date) {
-                    item.date_end = endInput.value;
+                if (dates.date_end) {
+                    item.date_end = dates.date_end;
                 }
                 data.special.push(item);
             });
@@ -1132,9 +1148,27 @@ body.rex-theme-dark .opening-hours-container {
             }
             return null;
         }
+        // Datum eines Eintrags; „jedes Jahr“ speichert nur Monat und Tag. Ende nur, wenn es nach dem Start liegt
+        function specialDates(entry) {
+            const start = entry.querySelector(".oh-special-date").value;
+            const endInput = entry.querySelector(".oh-special-date-end");
+            const yearly = entry.querySelector(".oh-special-yearly");
+            let end = endInput && endInput.value > start ? endInput.value : "";
+            if (yearly && yearly.checked && isFixed(start)) {
+                // länger als ein Jahr ergibt jährlich keinen Sinn
+                const limit = (parseInt(start.slice(0, 4), 10) + 1) + start.slice(4);
+                return { date: start.slice(5), date_end: end && end < limit ? end.slice(5) : "" };
+            }
+            return { date: start, date_end: end };
+        }
+        function isYearly(dateStr) { return /^[0-9]{2}-[0-9]{2}$/.test(String(dateStr || "")); }
         function isFixed(dateStr) { return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(dateStr || "")); }
         function endOf(entry, start) {
             const end = String(entry.date_end || "");
+            if (isYearly(entry.date) && isYearly(end)) {
+                const y = parseInt(start.slice(0, 4), 10);
+                return (y + "-" + end >= start ? y : y + 1) + "-" + end;
+            }
             return isFixed(entry.date) && isFixed(end) && end >= start ? end : start;
         }
         function dayRule(data, d) {
@@ -1145,7 +1179,13 @@ body.rex-theme-dark .opening-hours-container {
                 if (!start) continue;
                 const end = endOf(sp, start);
                 if (end !== start) {
-                    if (!range && start <= date && date <= end) range = sp;
+                    let inRange = start <= date && date <= end;
+                    if (!inRange && isYearly(sp.date)) {
+                        // über Silvester: im Vorjahr begonnen
+                        const prev = resolveSpecial(sp.date, year - 1);
+                        inRange = prev <= date && date <= endOf(sp, prev);
+                    }
+                    if (!range && inRange) range = sp;
                     continue;
                 }
                 if (start === date) return { status: sp.status || "closed", times: sp.times || [], special: sp };
@@ -1161,10 +1201,13 @@ body.rex-theme-dark .opening-hours-container {
                 return { start: entry.date, end: end, past: end < todayIso, recurring: false };
             }
             const year = parseInt(todayIso.slice(0, 4), 10);
-            let start = resolveSpecial(entry.date, year);
-            if (!start) return null;
-            if (start < todayIso) start = resolveSpecial(entry.date, year + 1);
-            return { start: start, end: start, past: false, recurring: true };
+            for (const y of [year - 1, year, year + 1]) {
+                const start = resolveSpecial(entry.date, y);
+                if (!start) return null;
+                const end = endOf(entry, start);
+                if (end >= todayIso) return { start: start, end: end, past: false, recurring: true };
+            }
+            return null;
         }
         function slotsText(rule) {
             if (rule.status === "closed") return "Geschlossen";
@@ -1179,8 +1222,7 @@ body.rex-theme-dark .opening-hours-container {
             const todayIso = iso(new Date());
             let count = 0;
             container.querySelectorAll(".oh-special-entry").forEach(entry => {
-                const endInput = entry.querySelector(".oh-special-date-end");
-                const occ = occurrence({ date: entry.querySelector(".oh-special-date").value, date_end: endInput ? endInput.value : "" }, todayIso);
+                const occ = occurrence(specialDates(entry), todayIso);
                 const past = !!(occ && occ.past);
                 entry.classList.toggle("oh-special-entry--past", past);
                 const badge = entry.querySelector(".oh-past-badge");
