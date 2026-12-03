@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen am Template Manager werden in dieser Datei dokumentiert.
 
+## [1.13.0] - 2026-12-03
+
+### Added – Website-Symbol und App
+- **Neuer Feldtyp `favicon`:** erzeugt je Domain Favicon (ICO 16/32/48, PNG), Apple-Symbol, Android- und „maskable“-Symbol sowie das Web-App-Manifest – aus einem Bild des Medienpools (SVG über Imagick) oder als Buchstaben-Symbol (Lato Bold mitgeliefert, OFL). Mit App-Name, Kurzname, Farbe der Browserleiste und Starthintergrund; Vorschau für Tab, iPhone, Android und Startbildschirm.
+- `TemplateManager::faviconHead(?int $domainId = null)` gibt die Tags für den `<head>` aus (leer, solange nichts erzeugt wurde).
+- Erzeugt wird beim Speichern (Einstellungsseite und Bearbeiten im Fenster); Fehler erscheinen als Hinweis.
+
 ## [1.12.1] - 2026-12-01
 
 ### Fixed
