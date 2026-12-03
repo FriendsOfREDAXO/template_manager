@@ -101,6 +101,9 @@ if (rex_post('save', 'bool')) {
     }
 
     echo rex_view::success($addon->i18n('template_manager_saved'));
+    foreach (\FriendsOfRedaxo\TemplateManager\Favicon::messages() as $message) {
+        echo str_starts_with($message, 'Website-Symbol erzeugt') ? rex_view::info(rex_escape($message)) : rex_view::warning(rex_escape($message));
+    }
     foreach (SaveGuard::messages($kept, $overwritten) as $message) {
         echo rex_view::warning(rex_escape($message));
     }

@@ -272,9 +272,38 @@ Beides kombiniert:
 | `categorylist` | Mehrere Kategorien auswählen | `1,5,8` (Kategorie-IDs) |
 | **Spezial-Felder** |
 | `notice` | Hinweis-/Warnbox im Formular (kein Datenbankfeld) | `info` |
+| `favicon` | Website-Symbol und Web-App-Manifest je Domain (Generator) | – |
 | `social_links` | Social Media Links Repeater | JSON (Icon + URL + Label) |
 | `opening_hours` | Strukturierte Öffnungszeiten | JSON (Wochentage + Sonderzeiten) |
 | `geo` | Koordinaten, mit vector_maps per Kartenpicker | `52.520008,13.404954` |
+
+### Website-Symbol und App (Feldtyp `favicon`)
+
+Erzeugt je Domain das Symbol im Browser-Tab und auf dem Handy-Startbildschirm – aus einem Bild des Medienpools oder
+als Buchstaben-Symbol – samt Web-App-Manifest (PWA):
+
+```
+tm_favicon: favicon|Website-Symbol und App||Symbol im Browser-Tab und auf dem Handy-Startbildschirm
+```
+
+- **Quelle:** Bild aus dem Medienpool (PNG, JPG, WebP, GIF; SVG mit der PHP-Erweiterung Imagick) – „ganz zeigen“ mit
+  Rand oder „Fläche füllen“, auf Wunsch ohne Fläche (transparent). Oder ein bis zwei **Buchstaben** in Lato Bold
+  (mitgeliefert, SIL Open Font License) auf einer Farbfläche.
+- **App:** Name, Kurzname (unter dem Symbol, höchstens 12 Zeichen), Farbe der Browserleiste, Hintergrund beim Start.
+- **Erzeugt beim Speichern** (nur Startsprache): `favicon.ico` (16/32/48), PNG 16–512 px, `apple-touch-icon.png`
+  (ohne Transparenz), `icon-maskable-512.png` (Inhalt in der sicheren Zone) und `site.webmanifest` unter
+  `/assets/favicon/<domain-id>/`. Die Einstellungsseite zeigt eine Vorschau für Tab, iPhone, Android und Startbildschirm.
+  Wird das Feld geleert, werden die Dateien entfernt.
+
+Im `<head>` des Templates:
+
+```php
+<?= \FriendsOfRedaxo\TemplateManager\TemplateManager::faviconHead() ?>
+```
+
+Ausgegeben werden `icon` (ICO und PNG), `apple-touch-icon`, `manifest` und `theme-color` – leer, solange für die Domain
+nichts erzeugt wurde (dann greifen eigene Angaben des Templates). Optional mit Domain-ID:
+`TemplateManager::faviconHead($domainId)`.
 
 ### Koordinaten (Feldtyp `geo`)
 
@@ -1385,6 +1414,9 @@ MIT License
 ## Changelog
 
 Ausführlich in [CHANGELOG.md](CHANGELOG.md).
+
+### Version 1.13.0 (03.12.2026)
+- Neuer Feldtyp `favicon`: Website-Symbol und Web-App-Manifest je Domain, mit Vorschau
 
 ### Version 1.12.0 (01.12.2026)
 - Sonderzeiten „jedes Jahr“: einzelne Tage und Zeiträume, auch über Silvester

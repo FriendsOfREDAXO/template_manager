@@ -118,6 +118,11 @@ class Settings extends rex_api_function
             $warnings = SaveGuard::messages(array_map($label, $result['kept']), $overwritten);
             $manager->saveSettings($templateId, $domainId, $clangId, array_map(static fn ($v): string => is_array($v) ? implode(',', $v) : (string) $v, $result['values']));
             TemplateManager::clearCache();
+            foreach (\FriendsOfRedaxo\TemplateManager\Favicon::messages() as $message) {
+                if (!str_starts_with($message, 'Website-Symbol erzeugt')) {
+                    $warnings[] = $message;
+                }
+            }
         }
         rex_response::sendJson(['success' => true, 'message' => rex_i18n::msg('template_manager_saved'), 'warning' => implode(' ', $warnings)]);
         exit;

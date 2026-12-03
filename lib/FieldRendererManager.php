@@ -44,6 +44,7 @@ class FieldRendererManager
             new FieldRenderer\OpeningHoursFieldRenderer(),
             new FieldRenderer\GeoFieldRenderer(),
             new FieldRenderer\NoticeFieldRenderer(),
+            new FieldRenderer\FaviconFieldRenderer(),
         ];
         
         // Extension Point: Externe Addons können eigene Renderer registrieren

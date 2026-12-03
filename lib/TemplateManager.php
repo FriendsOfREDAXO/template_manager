@@ -420,8 +420,21 @@ class TemplateManager
                 $sql->insert();
             }
         }
-        
+
+        // Feldtyp „favicon“: Symbol-Dateien der Domain neu erzeugen
+        Favicon::afterSave($templateId, $domainId, $clangId, $settings);
+
         return true;
+    }
+
+    /**
+     * Website-Symbol und Web-App-Manifest für den <head> (Feldtyp „favicon“), leer wenn nichts erzeugt wurde.
+     *
+     *   <?= TemplateManager::faviconHead() ?>
+     */
+    public static function faviconHead(?int $domainId = null): string
+    {
+        return Favicon::head($domainId);
     }
 
     /**

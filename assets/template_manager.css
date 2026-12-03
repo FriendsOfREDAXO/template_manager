@@ -240,3 +240,14 @@ body.rex-theme-dark {
 .tm-color__preset:hover, .tm-color__preset:focus-visible, .tm-color__preset[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 2px; }
 .tm-fields > .tm-color-reset { grid-column: 1 / -1; margin-bottom: 14px; }
 .tm-color-reset[hidden] { display: none; }
+
+/* Feldtyp „favicon“: Vorschau und Farbfelder */
+.tm-favicon .tm-fav-preview { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; margin: 4px 0 14px; }
+.tm-favicon .tm-fav-preview figure { margin: 0; text-align: center; font-size: 12px; }
+.tm-favicon .tm-fav-preview img { display: block; margin: 0 auto 6px; width: 64px; height: 64px; }
+.tm-favicon .tm-fav-preview img.is-tab { width: 32px; height: 32px; image-rendering: pixelated; }
+.tm-favicon .tm-fav-preview img.is-mask { border-radius: 50%; }
+.tm-favicon .tm-fav-color { height: 38px; padding: 3px 5px; cursor: pointer; }
+.tm-favicon .tm-fav-home { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 24px 10px; border-radius: 16px; background: linear-gradient(160deg, #6d7f92, #2f3b47); color: #fff; font-size: 11px; }
+.tm-favicon .tm-fav-home img { width: 56px !important; height: 56px !important; border-radius: 13px; margin: 0 !important; box-shadow: 0 4px 10px rgba(0, 0, 0, .25); }
+.tm-favicon [hidden] { display: none !important; }
